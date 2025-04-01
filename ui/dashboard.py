@@ -63,7 +63,14 @@ def update_graphs(simulate_clicks, clear_clicks, algorithm, group_size, message_
 
     if triggered_id == "clear-btn":
         if os.path.exists(DataLogger.LOG_FILE):
-            os.remove(DataLogger.LOG_FILE)
+            ## Clear the log file  , but keep the header
+            with open(DataLogger.LOG_FILE, 'r') as file:
+                lines = file.readlines()
+                header = lines[0]  # Keep the header
+                data = lines[1:]  # Keep the data
+
+            with open(DataLogger.LOG_FILE, 'w') as file:
+                file.write(header)
         return {}, {}
 
     elif triggered_id == "simulate-btn":
