@@ -3,7 +3,7 @@ import csv
 import psutil
 import pandas as pd
 
-LOG_FILE = "encryption_results.csv"
+LOG_FILE = "results/encryption_results.csv"
 
 class DataLogger:
     @staticmethod

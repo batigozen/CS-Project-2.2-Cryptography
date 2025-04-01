@@ -1,11 +1,11 @@
 from dash import Dash, dcc, html, callback_context
 from dash.dependencies import Input, Output, State
-import pandas as pd
-from encryption_manager import EncryptionManager
-from data_logger import DataLogger
-import random
 import os
-import simulation
+import random
+import pandas as pd
+from benchmark.logger import DataLogger
+from benchmark.runner import EncryptionManager
+
 # Initialize logging
 DataLogger.init_csv()
 
@@ -18,10 +18,9 @@ app.layout = html.Div([
     html.Label("Select Algorithm:"),
     dcc.RadioItems(
         id="algorithm-radio",
-        ## add options for AES-GCM, Double Ratchet, TreeKEM (MLS), and Hybrid (AES + RSA/ECIES)
-        options=[{"label": "AES-GCM", "value": "AES-GCM"}, {"label": "Double Ratchet", "value": "Double Ratchet"}, {"label": "TreeKEM (MLS)", "value": "TreeKEM (MLS)"}, {"label": "Hybrid (AES + RSA/ECIES)", "value": "Hybrid (AES + RSA/ECIES)"}],
+        options=[{"label": "AES-GCM", "value": "AES-GCM"}],  # Add other algorithms later
         value="AES-GCM",
-        inline=True  # Displays options horizontally
+        inline=True  
     ),
 
     html.Label("Select Group Size:"),
@@ -63,27 +62,14 @@ def update_graphs(simulate_clicks, clear_clicks, algorithm, group_size, message_
     triggered_id = ctx.triggered[0]["prop_id"].split(".")[0]
 
     if triggered_id == "clear-btn":
-        # Clear CSV and reset graphs
         if os.path.exists(DataLogger.LOG_FILE):
             os.remove(DataLogger.LOG_FILE)
         return {}, {}
 
     elif triggered_id == "simulate-btn":
-        # Run encryption test
-        key = bytes(random.getrandbits(8) for _ in range(32))  # AES-256 key
-        plaintext = bytes(random.getrandbits(8) for _ in range(message_size))
-
         enc_manager = EncryptionManager(algorithm)
-        nonce, ciphertext, tag, enc_time = enc_manager.encrypt(plaintext, key)
-        _, dec_time = enc_manager.decrypt(nonce, ciphertext, tag, key)
+        enc_manager.run_test(group_size, message_size)
 
-        overhead = len(ciphertext) - len(plaintext)
-
-        # Log results
-        DataLogger.log_result(algorithm, group_size, message_size, enc_time, dec_time, overhead)
-        simulation.run_test(algorithm, group_size, message_size)
-
-    # Load data
     df = DataLogger.load_data()
 
     if df.empty:
