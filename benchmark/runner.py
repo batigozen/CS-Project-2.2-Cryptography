@@ -1,11 +1,15 @@
 import random
 from algorithms.aes_gcm import AESGCM
 from benchmark.logger import DataLogger
-
+from algorithms.double_ratchet import DoubleRatchet
 class EncryptionManager:
     def __init__(self, algorithm="AES-GCM"):
         if algorithm == "AES-GCM":
             self.engine = AESGCM()
+
+        elif algorithm == "Double Ratchet":
+            self.engine = DoubleRatchet()
+
         else:
             raise ValueError("Unsupported encryption algorithm")
 

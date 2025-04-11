@@ -24,7 +24,6 @@ app.layout = html.Div(
                        "color": "#333", "fontSize": "40px", "marginBottom": "20px",
                        "fontWeight": "bold"}),
 
-
         html.Div(
             style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "20px", "marginBottom": "30px"},
             children=[
@@ -118,15 +117,20 @@ app.layout = html.Div(
             type="circle",
             children=[
                 dcc.Graph(id="encryption-time-graph"),
-                dcc.Graph(id="cpu-memory-usage-graph")
+                dcc.Graph(id="decryption-time-graph"),
+                dcc.Graph(id="cpu-usage-graph"),
+                dcc.Graph(id="memory-usage-graph")
             ]
         )
     ]
 )
 
+
 @callback(
     [Output("encryption-time-graph", "figure"),
-     Output("cpu-memory-usage-graph", "figure")],
+     Output("decryption-time-graph", "figure"),
+     Output("cpu-usage-graph", "figure"),
+     Output("memory-usage-graph", "figure")],
     [Input("simulate-btn", "n_clicks"),
     Input("clear-btn", "n_clicks"),
     Input("xaxis-radio", "value")],
@@ -138,7 +142,7 @@ app.layout = html.Div(
 def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, algorithms, group_size, message_size):
     ctx = callback_context
     if not ctx.triggered:
-        return {}, {}
+        return {}, {}, {}, {}
 
     triggered_id = ctx.triggered[0]["prop_id"].split(".")[0]
 
@@ -149,7 +153,7 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, algorithms, group
                 header = lines[0]
             with open(DataLogger.LOG_FILE, 'w') as file:
                 file.write(header)
-        return {}, {}
+        return {}, {}, {}, {}
 
     elif triggered_id == "simulate-btn":
         for algo in algorithms:
@@ -158,50 +162,91 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, algorithms, group
 
     df = DataLogger.load_data()
     if df.empty:
-        return {}, {}
+        return {}, {}, {}, {}
 
     x_col = xaxis_choice
-    fig1_data = []
-    fig2_data = []
+    enc_time_data = []
+    dec_time_data = []
+    cpu_usage_data = []
+    memory_usage_data = []
 
     for algo in algorithms:
         algo_df = df[df["Algorithm"] == algo]
 
-        fig1_data.extend([
-            {"x": algo_df[x_col], "y": algo_df["Encryption Time (ms)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Encrypt"},
-            {"x": algo_df[x_col], "y": algo_df["Decryption Time (ms)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Decrypt"},
-        ])
+        enc_time_data.append(
+            {"x": algo_df[x_col], "y": algo_df["Encryption Time (ms)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Encryption Time"}
+        )
+        
+        dec_time_data.append(
+            {"x": algo_df[x_col], "y": algo_df["Decryption Time (ms)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Decryption Time"}
+        )
 
-        fig2_data.extend([
-            {"x": algo_df[x_col], "y": algo_df["CPU Usage (%)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - CPU"},
-            {"x": algo_df[x_col], "y": algo_df["Memory Usage (%)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - RAM"},
-        ])
+        cpu_usage_data.append(
+            {"x": algo_df[x_col], "y": algo_df["CPU Usage (%)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - CPU Usage"}
+        )
+        
+        memory_usage_data.append(
+            {"x": algo_df[x_col], "y": algo_df["Memory Usage (%)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Memory Usage"}
+        )
 
-    fig1 = {
-        "data": fig1_data,
+    fig_enc_time = {
+    "data": enc_time_data,
+    "layout": {
+        "title": f"⏱️ Encryption Time vs {x_col}",
+        "xaxis": {"title": x_col},
+        "yaxis": {"title": "Time (ms)"},
+        "plot_bgcolor": "#f9f9f9",
+        "paper_bgcolor": "#ffffff",
+        "legend": {"orientation": "h", "x": 0, "y": -0.2},
+        "titlefont": {"size": 24, "family": "Arial, sans-serif", "color": "#333"},
+        "margin": {"t": 100, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
+    }
+}
+
+    fig_dec_time = {
+        "data": dec_time_data,
         "layout": {
-            "title": f"⏱️ Encryption & Decryption Time vs {x_col}",
+            "title": f"⏱️ Decryption Time vs {x_col}",
             "xaxis": {"title": x_col},
             "yaxis": {"title": "Time (ms)"},
             "plot_bgcolor": "#f9f9f9",
             "paper_bgcolor": "#ffffff",
-            "legend": {"orientation": "h", "x": 0, "y": -0.2}
+            "legend": {"orientation": "h", "x": 0, "y": -0.2},
+            "titlefont": {"size": 24, "family": "Arial, sans-serif", "color": "#333"},
+            "margin": {"t": 100, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
         }
     }
 
-    fig2 = {
-        "data": fig2_data,
+    fig_cpu = {
+        "data": cpu_usage_data,
         "layout": {
-            "title": f"🧠 CPU & RAM Usage vs {x_col}",
+            "title": f"🧠 CPU Usage vs {x_col}",
             "xaxis": {"title": x_col},
             "yaxis": {"title": "Usage (%)"},
             "plot_bgcolor": "#f9f9f9",
             "paper_bgcolor": "#ffffff",
-            "legend": {"orientation": "h", "x": 0, "y": -0.2}
+            "legend": {"orientation": "h", "x": 0, "y": -0.2},
+            "titlefont": {"size": 24, "family": "Arial, sans-serif", "color": "#333"},
+            "margin": {"t": 100, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
         }
     }
 
-    return fig1, fig2
+    fig_mem = {
+        "data": memory_usage_data,
+        "layout": {
+            "title": f"🧠 Memory Usage vs {x_col}",
+            "xaxis": {"title": x_col},
+            "yaxis": {"title": "Usage (%)"},
+            "plot_bgcolor": "#f9f9f9",
+            "paper_bgcolor": "#ffffff",
+            "legend": {"orientation": "h", "x": 0, "y": -0.2},
+            "titlefont": {"size": 24, "family": "Arial, sans-serif", "color": "#333"},
+            "margin": {"t": 100, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
+        }
+    }
+
+
+    return fig_enc_time, fig_dec_time, fig_cpu, fig_mem
 
 
 if __name__ == "__main__":
