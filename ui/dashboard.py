@@ -128,13 +128,14 @@ app.layout = html.Div(
     [Output("encryption-time-graph", "figure"),
      Output("cpu-memory-usage-graph", "figure")],
     [Input("simulate-btn", "n_clicks"),
-     Input("clear-btn", "n_clicks")],
+    Input("clear-btn", "n_clicks"),
+    Input("xaxis-radio", "value")],
     [State("algorithm-checklist", "value"),
-     State("group-size-dropdown", "value"),
-     State("message-size-dropdown", "value"),
-     State("xaxis-radio", "value")]
+    State("group-size-dropdown", "value"),
+    State("message-size-dropdown", "value")]
+
 )
-def update_graphs(simulate_clicks, clear_clicks, algorithms, group_size, message_size, xaxis_choice):
+def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, algorithms, group_size, message_size):
     ctx = callback_context
     if not ctx.triggered:
         return {}, {}
