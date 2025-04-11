@@ -1,11 +1,15 @@
 import random
 from algorithms.aes_gcm import AESGCM
+from algorithms.treekem import TreeKEM
+
 from benchmark.logger import DataLogger
 
 class EncryptionManager:
     def __init__(self, algorithm="AES-GCM"):
         if algorithm == "AES-GCM":
             self.engine = AESGCM()
+        elif algorithm == "TreeKEM":
+            self.engine = TreeKEM()
         else:
             raise ValueError("Unsupported encryption algorithm")
 
