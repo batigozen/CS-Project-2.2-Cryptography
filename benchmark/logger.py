@@ -18,7 +18,7 @@ class DataLogger:
                                  "CPU Usage (%)", "Memory Usage (%)", "Message Overhead (bytes)"])
     @staticmethod
     def log_result(algorithm, group_size, message_size, enc_time, dec_time, overhead):
-        cpu_usage = psutil.cpu_percent()
+        cpu_usage = psutil.cpu_percent(interval=0.5)  # or 1.0 for a full second
         memory_usage = psutil.virtual_memory().percent
 
         with open(LOG_FILE, mode='a', newline='') as file:

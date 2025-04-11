@@ -1,61 +1,141 @@
-from dash import Dash, dcc, html, callback_context
+from dash import Dash, callback, dcc, html, callback_context
 from dash.dependencies import Input, Output, State
 import os
-import random
 import pandas as pd
 from benchmark.logger import DataLogger
 from benchmark.runner import EncryptionManager
 
-# Initialize logging
 DataLogger.init_csv()
 
-# Dash App
 app = Dash(__name__)
+app.title = "Encryption Benchmark Visualizer"
 
-app.layout = html.Div([
-    html.H1("Encryption Performance Simulator"),
+app.layout = html.Div(
+    style={
+        "fontFamily": "Times New Roman",
+        "margin": "10px",
+        "padding": "20px",
+        "borderRadius": "10px",
+        "backgroundColor": "#84a9e8",
+    },
+    children=[
+        html.H1("🔐 Encryption Performance Visualizer", 
+                style={"textAlign": "center",
+                       "color": "#333", "fontSize": "40px", "marginBottom": "20px",
+                       "fontWeight": "bold"}),
 
-    html.Label("Select Algorithm:"),
-    dcc.RadioItems(
-        id="algorithm-radio",
-        options=[{"label": "AES-GCM", "value": "AES-GCM"}],  # Add other algorithms later
-        value="AES-GCM",
-        inline=True  
-    ),
 
-    html.Label("Select Group Size:"),
-    dcc.Dropdown(
-        id="group-size-dropdown",
-        options=[{"label": str(size), "value": size} for size in [5, 50, 100, 1000, 10000]],
-        value=5
-    ),
+        html.Div(
+            style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "20px", "marginBottom": "30px"},
+            children=[
+                html.Div([
+                    html.Label("Select Algorithm:", style={"fontWeight": "bold", 
+                                                           "marginBottom": "10px",
+                                                           "fontSize": "30px"}),
+                    dcc.Checklist(
+                    id="algorithm-checklist",
+                    options=[
+                        {"label": "AES-GCM", "value": "AES-GCM"},
+                        {"label": "Double Ratchet", "value": "Double Ratchet"},
+                        {"label": "Hybrid (AES+RSA)", "value": "Hybrid"},
+                        {"label": "TreeKEM", "value": "TreeKEM"}
+                    ],
+                    value=["AES-GCM"],  # default selection
+                    labelStyle={"display": "block"},
+                       style={
+                           "fontWeight": "bold",
+                           "marginBottom": "10px",
+                           "fontSize": "20px",
+                           "padding": "20px",  # Increased padding
+                           "width": "300px",  # Increased width
+                       }
+                    ),
+                ]),
+                html.Div([
+                    html.Label("Graph X-Axis:", style={"fontWeight": "bold",
+                                                           "marginBottom": "10px",
+                                                           "fontSize": "30px"}),
+                    dcc.RadioItems(
+                        id="xaxis-radio",
+                        options=[
+                            {"label": "Group Size", "value": "Group Size"},
+                            {"label": "Message Size", "value": "Message Size"}
+                        ],
+                        value="Group Size",
+                        labelStyle={"display": "block"},
+                        style={"padding": "10px", 
+                               "fontWeight": "bold", 
+                               "marginBottom": "10px",
+                               "fontSize": "20px"}
+                    )
+                ])
+            ]
+        ),
 
-    html.Label("Select Message Size (Bytes):"),
-    dcc.Dropdown(
-        id="message-size-dropdown",
-        options=[{"label": f"{size}B", "value": size} for size in [128, 1024, 10240]],
-        value=128
-    ),
+        html.Div(
+            style={"display": "flex", "gap": "20px", "marginBottom": "20px"},
+            children=[
+                html.Div([
+                    html.Label("Group Size:", style={"fontWeight": "bold", 
+                                                     "marginBottom": "10px",
+                                                           "fontSize": "25px"}),
+                    dcc.Dropdown(
+                        id="group-size-dropdown",
+                        options=[{"label": str(size), "value": size} for size in [5, 50, 100, 1000, 10000]],
+                        value=5,
+                        style={"width": "200px"}
+                    ),
+                ]),
+                html.Div([
+                    html.Label("Message Size (Bytes):", style={"fontWeight": "bold", 
+                                                               "marginBottom": "10px",
+                                                           "fontSize": "25px",}),
+                    dcc.Dropdown(
+                        id="message-size-dropdown",
+                        options=[{"label": f"{size}B", "value": size} for size in [128, 1024, 10240]],
+                        value=128,
+                        style={"width": "200px"}
+                    ),
+                ]),
+            ]
+        ),
 
-    html.Button("Simulate", id="simulate-btn", n_clicks=0),
-    html.Button("Clear Data", id="clear-btn", n_clicks=0),
+        html.Div(
+            style={"display": "flex", "gap": "20px", "marginBottom": "30px"},
+            children=[
+                html.Button("🚀 Simulate", id="simulate-btn", n_clicks=0, style={
+                    "backgroundColor": "#4CAF50", "color": "white", "padding": "10px 20px",
+                    "border": "none", "borderRadius": "5px", "cursor": "pointer"
+                }),
+                html.Button("🧹 Clear Data", id="clear-btn", n_clicks=0, style={
+                    "backgroundColor": "#f44336", "color": "white", "padding": "10px 20px",
+                    "border": "none", "borderRadius": "5px", "cursor": "pointer"
+                })
+            ]
+        ),
 
-    dcc.Graph(id="encryption-time-graph"),
-    dcc.Graph(id="cpu-memory-usage-graph")
-])
+        dcc.Loading(
+            type="circle",
+            children=[
+                dcc.Graph(id="encryption-time-graph"),
+                dcc.Graph(id="cpu-memory-usage-graph")
+            ]
+        )
+    ]
+)
 
-@app.callback(
+@callback(
     [Output("encryption-time-graph", "figure"),
      Output("cpu-memory-usage-graph", "figure")],
     [Input("simulate-btn", "n_clicks"),
      Input("clear-btn", "n_clicks")],
-    [State("algorithm-radio", "value"),
+    [State("algorithm-checklist", "value"),
      State("group-size-dropdown", "value"),
-     State("message-size-dropdown", "value")]
+     State("message-size-dropdown", "value"),
+     State("xaxis-radio", "value")]
 )
-def update_graphs(simulate_clicks, clear_clicks, algorithm, group_size, message_size):
+def update_graphs(simulate_clicks, clear_clicks, algorithms, group_size, message_size, xaxis_choice):
     ctx = callback_context
-
     if not ctx.triggered:
         return {}, {}
 
@@ -63,42 +143,65 @@ def update_graphs(simulate_clicks, clear_clicks, algorithm, group_size, message_
 
     if triggered_id == "clear-btn":
         if os.path.exists(DataLogger.LOG_FILE):
-            ## Clear the log file  , but keep the header
             with open(DataLogger.LOG_FILE, 'r') as file:
                 lines = file.readlines()
-                header = lines[0]  # Keep the header
-                data = lines[1:]  # Keep the data
-
+                header = lines[0]
             with open(DataLogger.LOG_FILE, 'w') as file:
                 file.write(header)
         return {}, {}
 
     elif triggered_id == "simulate-btn":
-        enc_manager = EncryptionManager(algorithm)
-        enc_manager.run_test(group_size, message_size)
+        for algo in algorithms:
+            enc_manager = EncryptionManager(algo)
+            enc_manager.run_test(group_size, message_size)
 
     df = DataLogger.load_data()
-
     if df.empty:
         return {}, {}
 
+    x_col = xaxis_choice
+    fig1_data = []
+    fig2_data = []
+
+    for algo in algorithms:
+        algo_df = df[df["Algorithm"] == algo]
+
+        fig1_data.extend([
+            {"x": algo_df[x_col], "y": algo_df["Encryption Time (ms)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Encrypt"},
+            {"x": algo_df[x_col], "y": algo_df["Decryption Time (ms)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Decrypt"},
+        ])
+
+        fig2_data.extend([
+            {"x": algo_df[x_col], "y": algo_df["CPU Usage (%)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - CPU"},
+            {"x": algo_df[x_col], "y": algo_df["Memory Usage (%)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - RAM"},
+        ])
+
     fig1 = {
-        "data": [
-            {"x": df["Group Size"], "y": df["Encryption Time (ms)"], "type": "line", "name": "Encryption Time"},
-            {"x": df["Group Size"], "y": df["Decryption Time (ms)"], "type": "line", "name": "Decryption Time"}
-        ],
-        "layout": {"title": "Encryption & Decryption Time vs Group Size"}
+        "data": fig1_data,
+        "layout": {
+            "title": f"⏱️ Encryption & Decryption Time vs {x_col}",
+            "xaxis": {"title": x_col},
+            "yaxis": {"title": "Time (ms)"},
+            "plot_bgcolor": "#f9f9f9",
+            "paper_bgcolor": "#ffffff",
+            "legend": {"orientation": "h", "x": 0, "y": -0.2}
+        }
     }
 
     fig2 = {
-        "data": [
-            {"x": df["Group Size"], "y": df["CPU Usage (%)"], "type": "line", "name": "CPU Usage"},
-            {"x": df["Group Size"], "y": df["Memory Usage (%)"], "type": "line", "name": "Memory Usage"}
-        ],
-        "layout": {"title": "CPU & Memory Usage vs Group Size"}
+        "data": fig2_data,
+        "layout": {
+            "title": f"🧠 CPU & RAM Usage vs {x_col}",
+            "xaxis": {"title": x_col},
+            "yaxis": {"title": "Usage (%)"},
+            "plot_bgcolor": "#f9f9f9",
+            "paper_bgcolor": "#ffffff",
+            "legend": {"orientation": "h", "x": 0, "y": -0.2}
+        }
     }
 
     return fig1, fig2
+
 
 if __name__ == "__main__":
     app.run(debug=True)
