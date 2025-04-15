@@ -1,3 +1,4 @@
+import csv
 from dash import Dash, callback, dcc, html, callback_context
 from dash.dependencies import Input, Output, State
 import os
@@ -19,7 +20,7 @@ app.layout = html.Div(
         "backgroundColor": "#84a9e8",
     },
     children=[
-        html.H1("🔐 Encryption Performance Visualizer", 
+        html.H1("Encryption Performance Visualizer", 
                 style={"textAlign": "center",
                        "color": "#333", "fontSize": "40px", "marginBottom": "20px",
                        "fontWeight": "bold"}),
@@ -102,26 +103,46 @@ app.layout = html.Div(
         html.Div(
             style={"display": "flex", "gap": "20px", "marginBottom": "30px"},
             children=[
-                html.Button("🚀 Simulate", id="simulate-btn", n_clicks=0, style={
+                html.Button("Simulate", id="simulate-btn", n_clicks=0, style={
                     "backgroundColor": "#4CAF50", "color": "white", "padding": "10px 20px",
                     "border": "none", "borderRadius": "5px", "cursor": "pointer"
                 }),
-                html.Button("🧹 Clear Data", id="clear-btn", n_clicks=0, style={
+                html.Button("Clear Data", id="clear-btn", n_clicks=0, style={
                     "backgroundColor": "#f44336", "color": "white", "padding": "10px 20px",
                     "border": "none", "borderRadius": "5px", "cursor": "pointer"
                 })
             ]
         ),
 
-        dcc.Loading(
-            type="circle",
+        html.Button("Calculate Averages", id="average-btn", n_clicks=0, style={
+        "backgroundColor": "#008CBA", "color": "white", "padding": "10px 20px",
+        "border": "none", "borderRadius": "5px", "cursor": "pointer"
+}),
+
+
+#         dcc.Loading(
+#     id="loading-wrapper",
+#     type="circle",
+#     children=html.Div(id="loading-output", children=[
+#         dcc.Graph(id="encryption-time-graph"),
+#         dcc.Graph(id="decryption-time-graph"),
+#         dcc.Graph(id="cpu-usage-graph"),
+#         dcc.Graph(id="memory-usage-graph")
+#     ])
+# )
+
+
+        html.Div(
+            id="loading-wrapper",
+            style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "20px"},
             children=[
                 dcc.Graph(id="encryption-time-graph"),
                 dcc.Graph(id="decryption-time-graph"),
                 dcc.Graph(id="cpu-usage-graph"),
                 dcc.Graph(id="memory-usage-graph")
             ]
-        )
+        )        
+
     ]
 )
 
@@ -133,13 +154,14 @@ app.layout = html.Div(
      Output("memory-usage-graph", "figure")],
     [Input("simulate-btn", "n_clicks"),
     Input("clear-btn", "n_clicks"),
-    Input("xaxis-radio", "value")],
+    Input("xaxis-radio", "value"),
+    Input("average-btn", "n_clicks")],
     [State("algorithm-checklist", "value"),
     State("group-size-dropdown", "value"),
     State("message-size-dropdown", "value")]
 
 )
-def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, algorithms, group_size, message_size):
+def update_graphs(simulate_clicks, clear_clicks, xaxis_choice,average_clicks, algorithms, group_size, message_size):
     ctx = callback_context
     if not ctx.triggered:
         return {}, {}, {}, {}
@@ -162,7 +184,43 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, algorithms, group
 
     df = DataLogger.load_data()
     if df.empty:
-        return {}, {}, {}, {}
+         return {}, {}, {}, {}
+    
+
+    if triggered_id == "average-btn":
+        group_cols = ["Algorithm", "Group Size", "Message Size"]
+        
+        # Group the data and calculate the mean of numeric columns
+        averaged_df = df.groupby(group_cols, as_index=False).mean(numeric_only=True)
+        
+        # Clear the log file but keep the header
+        if os.path.exists(DataLogger.LOG_FILE):
+            with open(DataLogger.LOG_FILE, 'r') as file:
+                header = file.readline()
+            with open(DataLogger.LOG_FILE, 'w') as file:
+                file.write(header)
+
+        # Iterate through each unique algorithm
+        for algo in averaged_df["Algorithm"].unique():
+            for group_size in averaged_df["Group Size"].unique():
+                # Filter for the specific algorithm and group size
+                row = averaged_df[(averaged_df["Algorithm"] == algo) & (averaged_df["Group Size"] == group_size)]
+                
+                if not row.empty:
+                    row = row.iloc[0]  # Get the first (and only) row for this algorithm-group_size combination
+                    
+                    # Log the result (adjust the parameters as needed)
+                    DataLogger.log_result(
+                        row["Algorithm"],
+                        int(row["Group Size"]),
+                        int(row["Message Size"]),  # You can use the 'Message Size' column or calculate an average
+                        row["Encryption Time (ms)"],
+                        row["Decryption Time (ms)"],
+                        row["Message Overhead (bytes)"]
+                    )
+        df =  averaged_df.copy()  # Use the averaged DataFrame for plotting
+        
+
 
     x_col = xaxis_choice
     enc_time_data = []
@@ -173,10 +231,13 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, algorithms, group
     for algo in algorithms:
         algo_df = df[df["Algorithm"] == algo]
 
+        # FIX: Sort values by the selected x-axis (Group Size or Message Size)
+        algo_df = algo_df.sort_values(by=x_col)
+
         enc_time_data.append(
             {"x": algo_df[x_col], "y": algo_df["Encryption Time (ms)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Encryption Time"}
         )
-        
+
         dec_time_data.append(
             {"x": algo_df[x_col], "y": algo_df["Decryption Time (ms)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Decryption Time"}
         )
@@ -184,68 +245,80 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, algorithms, group
         cpu_usage_data.append(
             {"x": algo_df[x_col], "y": algo_df["CPU Usage (%)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - CPU Usage"}
         )
-        
+
         memory_usage_data.append(
             {"x": algo_df[x_col], "y": algo_df["Memory Usage (%)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Memory Usage"}
         )
 
+
     fig_enc_time = {
     "data": enc_time_data,
     "layout": {
-        "title": f"⏱️ Encryption Time vs {x_col}",
+        "title": {
+        "text": f"Encryption Time vs {x_col}",
+        "font": {"size": 24, "family": "Arial, sans-serif", "color": "#333"}
+    },
         "xaxis": {"title": x_col},
         "yaxis": {"title": "Time (ms)"},
         "plot_bgcolor": "#f9f9f9",
         "paper_bgcolor": "#ffffff",
         "legend": {"orientation": "h", "x": 0, "y": -0.2},
         "titlefont": {"size": 24, "family": "Arial, sans-serif", "color": "#333"},
-        "margin": {"t": 100, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
+        "margin": {"t": 150, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
     }
 }
 
     fig_dec_time = {
         "data": dec_time_data,
         "layout": {
-            "title": f"⏱️ Decryption Time vs {x_col}",
+            "title": { 
+            "text":   f"Decryption Time vs {x_col}", 
+            "font": {"size": 24, "family": "Arial, sans-serif", "color": "#333"}
+            },
             "xaxis": {"title": x_col},
             "yaxis": {"title": "Time (ms)"},
             "plot_bgcolor": "#f9f9f9",
             "paper_bgcolor": "#ffffff",
             "legend": {"orientation": "h", "x": 0, "y": -0.2},
             "titlefont": {"size": 24, "family": "Arial, sans-serif", "color": "#333"},
-            "margin": {"t": 100, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
+            "margin": {"t": 150, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
         }
     }
 
     fig_cpu = {
         "data": cpu_usage_data,
         "layout": {
-            "title": f"🧠 CPU Usage vs {x_col}",
+            "title": {
+                "text": f"CPU Usage vs {x_col}",
+                "font": {"size": 24, "family": "Arial, sans-serif", "color": "#333"}
+            },
             "xaxis": {"title": x_col},
             "yaxis": {"title": "Usage (%)"},
             "plot_bgcolor": "#f9f9f9",
             "paper_bgcolor": "#ffffff",
             "legend": {"orientation": "h", "x": 0, "y": -0.2},
             "titlefont": {"size": 24, "family": "Arial, sans-serif", "color": "#333"},
-            "margin": {"t": 100, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
+            "margin": {"t": 150, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
         }
     }
 
     fig_mem = {
         "data": memory_usage_data,
         "layout": {
-            "title": f"🧠 Memory Usage vs {x_col}",
+            "title":{ 
+                "text":f"Memory Usage vs {x_col}",
+                "font": {"size": 24, "family": "Arial, sans-serif", "color": "#333"}
+            },
             "xaxis": {"title": x_col},
             "yaxis": {"title": "Usage (%)"},
             "plot_bgcolor": "#f9f9f9",
             "paper_bgcolor": "#ffffff",
             "legend": {"orientation": "h", "x": 0, "y": -0.2},
             "titlefont": {"size": 24, "family": "Arial, sans-serif", "color": "#333"},
-            "margin": {"t": 100, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
+            "margin": {"t": 150, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
         }
     }
-
-
+    
     return fig_enc_time, fig_dec_time, fig_cpu, fig_mem
 
 

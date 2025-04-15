@@ -16,6 +16,7 @@ class DataLogger:
                 writer.writerow(["Algorithm", "Group Size", "Message Size", 
                                  "Encryption Time (ms)", "Decryption Time (ms)", 
                                  "CPU Usage (%)", "Memory Usage (%)", "Message Overhead (bytes)"])
+
     @staticmethod
     def log_result(algorithm, group_size, message_size, enc_time, dec_time, overhead):
         cpu_usage = psutil.cpu_percent(interval=0.5)  # or 1.0 for a full second
@@ -31,3 +32,6 @@ class DataLogger:
         if os.path.exists(LOG_FILE):
             return pd.read_csv(LOG_FILE)
         return pd.DataFrame()
+
+    
+
