@@ -5,7 +5,7 @@ from Crypto.Random import get_random_bytes
 
 class TreeKEM:
     def __init__(self, tree_height: int = 3):
-        self.name = "Tree KEM"
+        self.name = "TreeKEM"
         self.tree_height = tree_height
         self.nodes = self.generate_tree_nodes(tree_height)
 
@@ -52,7 +52,7 @@ class TreeKEM:
 
         # Check that the decrypted session key matches the original
         assert decrypted_key == session_key
-
+        
         return encrypted_key, decrypted_key, enc_time, dec_time
 
     # Adapted to match the EncryptionManager interface
@@ -62,8 +62,8 @@ class TreeKEM:
         # Encapsulate session key using the root node's public key
         encrypted_key, enc_time = self.encapsulate(self.nodes[0]['public_key'], session_key)
         
-        tag = b"dummy_tag"  # Placeholder tag
-        nonce = b"dummy_nonce"  # Placeholder nonce
+        tag = b"dummy_tag"  # Placeholder tag just to use the same method as aes_gcm but we will cahnge this later
+        nonce = b"dummy_nonce"  # Placeholder nonce same as tag 
         
         return nonce, encrypted_key, tag, enc_time
 
