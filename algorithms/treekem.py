@@ -57,12 +57,20 @@ class TreeKEM:
 
     # Adapted to match the EncryptionManager interface
     def encrypt(self, plaintext: bytes, key: bytes):
-        # In TreeKEM, we encapsulate the session key for encryption, so simulate this process.
-        session_key = self.generate_session_key()  # Generate a session key
-        encrypted_key, enc_time = self.encapsulate(self.nodes[0]['public_key'], session_key)  # Encrypt using the root's public key
-        return encrypted_key, enc_time
+        # Generate session key
+        session_key = self.generate_session_key()
+        # Encapsulate session key using the root node's public key
+        encrypted_key, enc_time = self.encapsulate(self.nodes[0]['public_key'], session_key)
+        
+        tag = b"dummy_tag"  # Placeholder tag
+        nonce = b"dummy_nonce"  # Placeholder nonce
+        
+        return nonce, encrypted_key, tag, enc_time
 
     def decrypt(self, nonce: bytes, ciphertext: bytes, tag: bytes, key: bytes):
-        # Decrypt by decapsulating the session key with the root's private key.
+        # Decapsulate the session key using the root node's private key
         decrypted_key, dec_time = self.decapsulate(self.nodes[0]['private_key'], ciphertext)
-        return decrypted_key, dec_time
+        
+        # Return decrypted data (this would be the session key, for now)
+        plaintext = decrypted_key  # Replace this with actual plaintext decryption logic if needed
+        return plaintext, dec_time
