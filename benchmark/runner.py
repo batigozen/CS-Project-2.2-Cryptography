@@ -2,6 +2,7 @@ import random
 from algorithms.aes_gcm import AESGCM
 from benchmark.logger import DataLogger
 from algorithms.double_ratchet import DoubleRatchet
+from algorithms.treekem import TreeKEM
 class EncryptionManager:
     def __init__(self, algorithm="AES-GCM"):
         if algorithm == "AES-GCM":
@@ -9,6 +10,9 @@ class EncryptionManager:
 
         elif algorithm == "Double Ratchet":
             self.engine = DoubleRatchet()
+            
+        elif algorithm == "TreeKEM":
+            self.engine = TreeKEM()
 
         else:
             raise ValueError("Unsupported encryption algorithm")
