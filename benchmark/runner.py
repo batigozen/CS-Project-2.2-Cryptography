@@ -3,17 +3,23 @@ from algorithms.aes_gcm import AESGCM
 from benchmark.logger import DataLogger
 from algorithms.double_ratchet import DoubleRatchet
 from algorithms.treekem import TreeKEM
+from algorithms.hybrid import HybridEncryption
 class EncryptionManager:
+    mainAlgorithm = ""
     def __init__(self, algorithm="AES-GCM"):
+        self.mainAlgorithm = algorithm
         if algorithm == "AES-GCM":
             self.engine = AESGCM()
-
+                        
         elif algorithm == "Double Ratchet":
             self.engine = DoubleRatchet()
             
         elif algorithm == "TreeKEM":
             self.engine = TreeKEM()
-
+            
+        elif algorithm == "Hybrid":
+            self.engine = HybridEncryption()
+            
         else:
             raise ValueError("Unsupported encryption algorithm")
 
@@ -26,8 +32,16 @@ class EncryptionManager:
         total_overhead = 0
 
         for _ in range(group_size):
-            nonce, ciphertext, tag, enc_time = self.engine.encrypt(plaintext, key)
-            _, dec_time = self.engine.decrypt(nonce, ciphertext, tag, key)
+            if self.mainAlgorithm == "Hybrid":
+                print(self.mainAlgorithm)
+                hybrid = HybridEncryption(rsa_key_size=2048)
+                pbkey = hybrid.public_key
+                pvkey = hybrid.private_key
+                key, ciphertext, tag, nonce, enc_time = self.engine.encrypt(plaintext, pbkey)
+                _, dec_time = self.engine.decrypt(key, ciphertext, tag, nonce, pvkey)
+            else:
+                nonce, ciphertext, tag, enc_time = self.engine.encrypt(plaintext, key)
+                _, dec_time = self.engine.decrypt(nonce, ciphertext, tag, key)
 
             total_enc_time += enc_time
             total_dec_time += dec_time
