@@ -111,7 +111,6 @@ class DoubleRatchetState:
                  *,
                  send_chain_key: bytes | None = None,
                  recv_chain_key: bytes | None = None):
-        self.name = "DoubleRatchet"
         self.root_key = root_key
         self.send_chain_key = send_chain_key
         self.recv_chain_key = recv_chain_key
