@@ -36,7 +36,7 @@ app.layout = html.Div(
                     id="algorithm-checklist",
                     options=[
                         {"label": "AES-GCM", "value": "AES-GCM"},
-                        {"label": "Double Ratchet", "value": "Double Ratchet"},
+                        {"label": "Double Ratchet", "value": "DoubleRatchet"},
                         {"label": "Hybrid (AES+RSA)", "value": "Hybrid"},
                         {"label": "TreeKEM", "value": "TreeKEM"}
                     ],

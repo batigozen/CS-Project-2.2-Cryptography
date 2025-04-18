@@ -29,7 +29,6 @@ class HybridEncryption:
         rsa_cipher = PKCS1_OAEP.new(receiver_public_key)
         encrypted_session_key = rsa_cipher.encrypt(aes_key)
         enc_time = (time.perf_counter() - start_time) * 1000  # ms
-        #return nonce, ciphertext, auth_tag, enc_time #switch order to fit the run_test method but what about session key?
         return encrypted_session_key, ciphertext, auth_tag, nonce, enc_time
     
     def decrypt(

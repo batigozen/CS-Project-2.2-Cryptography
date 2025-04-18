@@ -11,7 +11,7 @@ class EncryptionManager:
         if algorithm == "AES-GCM":
             self.engine = AESGCM()
                         
-        elif algorithm == "Double Ratchet":
+        elif algorithm == "DoubleRatchet":
             self.engine = DoubleRatchet()
             
         elif algorithm == "TreeKEM":
@@ -33,12 +33,14 @@ class EncryptionManager:
 
         for _ in range(group_size):
             if self.mainAlgorithm == "Hybrid":
-                print(self.mainAlgorithm)
                 hybrid = HybridEncryption(rsa_key_size=2048)
                 pbkey = hybrid.public_key
                 pvkey = hybrid.private_key
                 key, ciphertext, tag, nonce, enc_time = self.engine.encrypt(plaintext, pbkey)
                 _, dec_time = self.engine.decrypt(key, ciphertext, tag, nonce, pvkey)
+            elif self.mainAlgorithm == "TreeKEM":
+                ciphertext, iv, key, enc_time = self.engine.encrypt(plaintext)
+                _, dec_time = self.engine.decrypt(key, iv, ciphertext)
             else:
                 nonce, ciphertext, tag, enc_time = self.engine.encrypt(plaintext, key)
                 _, dec_time = self.engine.decrypt(nonce, ciphertext, tag, key)

@@ -1,6 +1,7 @@
 import time
 from Crypto.PublicKey import RSA
-from Crypto.Cipher import PKCS1_OAEP
+from Crypto.Cipher import PKCS1_OAEP, AES
+from Crypto.Util.Padding import pad, unpad
 from Crypto.Random import get_random_bytes
 
 class TreeKEM:
@@ -56,21 +57,29 @@ class TreeKEM:
         return encrypted_key, decrypted_key, enc_time, dec_time
 
     # Adapted to match the EncryptionManager interface
-    def encrypt(self, plaintext: bytes, key: bytes):
+    def encrypt(self, plaintext: bytes):
         # Generate session key
         session_key = self.generate_session_key()
+
         # Encapsulate session key using the root node's public key
         encrypted_key, enc_time = self.encapsulate(self.nodes[0]['public_key'], session_key)
         
-        tag = b"dummy_tag"  # Placeholder tag just to use the same method as aes_gcm but we will cahnge this later
-        nonce = b"dummy_nonce"  # Placeholder nonce same as tag 
-        
-        return nonce, encrypted_key, tag, enc_time
+        # Encrypt the plaintext using AES with the session key
+        cipher_aes = AES.new(session_key, AES.MODE_CBC)
+        iv = cipher_aes.iv
+        ciphertext = cipher_aes.encrypt(pad(plaintext, AES.block_size))
 
-    def decrypt(self, nonce: bytes, ciphertext: bytes, tag: bytes, key: bytes):
+        return ciphertext, iv, encrypted_key, enc_time
+    
+    def decrypt(self, encrypted_session_key: bytes, iv: bytes, ciphertext: bytes):
         # Decapsulate the session key using the root node's private key
-        decrypted_key, dec_time = self.decapsulate(self.nodes[0]['private_key'], ciphertext)
+        decrypted_key, dec_time = self.decapsulate(self.nodes[0]['private_key'], encrypted_session_key)
         
+        # Decrypt the cipherttext using the session key
+        cipher_aes = AES.new(decrypted_key, AES.MODE_CBC, iv)
+
         # Return decrypted data (this would be the session key, for now)
-        plaintext = decrypted_key  # Replace this with actual plaintext decryption logic if needed
+        plaintext = unpad(cipher_aes.decrypt(ciphertext), AES.block_size) 
+
         return plaintext, dec_time
+    
