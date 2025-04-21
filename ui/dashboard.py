@@ -11,14 +11,29 @@ DataLogger.init_csv()
 app = Dash(__name__)
 app.title = "Encryption Benchmark Visualizer"
 
+
+button_style = {
+    "padding": "12px 24px",
+    "fontSize": "16px",
+    "borderRadius": "8px",
+    "border": "none",
+    "cursor": "pointer",
+    "boxShadow": "0 4px 6px rgba(0, 0, 0, 0.1)",
+    "transition": "background-color 0.3s ease",
+    "fontWeight": "bold"
+}
+
+
 app.layout = html.Div(
     style={
-        "fontFamily": "Times New Roman",
-        "margin": "10px",
-        "padding": "20px",
-        "borderRadius": "10px",
-        "backgroundColor": "#84a9e8",
-    },
+    "fontFamily": "Segoe UI, sans-serif",
+    "margin": "10px",
+    "padding": "20px",
+    "borderRadius": "10px",
+    "backgroundColor": "#e8efff",
+},
+
+
     children=[
         html.H1("Encryption Performance Visualizer", 
                 style={"textAlign": "center",
@@ -26,7 +41,7 @@ app.layout = html.Div(
                        "fontWeight": "bold"}),
 
         html.Div(
-            style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "20px", "marginBottom": "30px"},
+            style={"display": "flow", "gridTemplateColumns": "1fr 1fr", "gap": "20px", "marginBottom": "30px"},
             children=[
                 html.Div([
                     html.Label("Select Algorithm:", style={"fontWeight": "bold", 
@@ -41,20 +56,19 @@ app.layout = html.Div(
                         {"label": "TreeKEM", "value": "TreeKEM"}
                     ],
                     value=["AES-GCM"],  # default selection
-                    labelStyle={"display": "block"},
-                       style={
-                           "fontWeight": "bold",
-                           "marginBottom": "10px",
-                           "fontSize": "20px",
-                           "padding": "20px",  # Increased padding
-                           "width": "300px",  # Increased width
-                       }
-                    ),
+                    labelStyle={"marginBottom": "8px", "fontSize": "18px"},
+                        style={
+                            "fontWeight": "bold",
+                            "padding": "10px",
+                            "borderRadius": "8px",
+                            "backgroundColor": "#f0f4ff",
+                            "width": "100%",
+                        }),
                 ]),
                 html.Div([
                     html.Label("Graph X-Axis:", style={"fontWeight": "bold",
                                                            "marginBottom": "10px",
-                                                           "fontSize": "30px"}),
+                                                           "fontSize": "25px"}),
                     dcc.RadioItems(
                         id="xaxis-radio",
                         options=[
@@ -62,12 +76,15 @@ app.layout = html.Div(
                             {"label": "Message Size", "value": "Message Size"}
                         ],
                         value="Group Size",
-                        labelStyle={"display": "block"},
-                        style={"padding": "10px", 
-                               "fontWeight": "bold", 
-                               "marginBottom": "10px",
-                               "fontSize": "20px"}
-                    )
+                        labelStyle={"marginBottom": "8px", "fontSize": "18px"},
+                            style={
+                                "fontWeight": "bold",
+                                "padding": "10px",
+                                "borderRadius": "8px",
+                                "backgroundColor": "#f0f4ff",
+                                "width": "100%",
+                            }
+                        )
                 ])
             ]
         ),
@@ -83,7 +100,12 @@ app.layout = html.Div(
                         id="group-size-dropdown",
                         options=[{"label": str(size), "value": size} for size in [5, 50, 100, 1000, 10000]],
                         value=5,
-                        style={"width": "200px"}
+                        style={
+                            "fontWeight": "bold",
+                            "width": "100%",
+                            "padding": "8px",
+                            "borderRadius": "8px"
+                        }
                     ),
                 ]),
                 html.Div([
@@ -94,7 +116,12 @@ app.layout = html.Div(
                         id="message-size-dropdown",
                         options=[{"label": f"{size}B", "value": size} for size in [128, 1024, 10240]],
                         value=128,
-                        style={"width": "200px"}
+                        style={
+                            "fontWeight": "bold",
+                            "width": "100%",
+                            "padding": "8px",
+                            "borderRadius": "8px"
+                        }
                     ),
                 ]),
             ]
@@ -104,19 +131,17 @@ app.layout = html.Div(
             style={"display": "flex", "gap": "20px", "marginBottom": "30px"},
             children=[
                 html.Button("Simulate", id="simulate-btn", n_clicks=0, style={
-                    "backgroundColor": "#4CAF50", "color": "white", "padding": "10px 20px",
-                    "border": "none", "borderRadius": "5px", "cursor": "pointer"
+                    **button_style, "backgroundColor": "#4CAF50", "color": "white", ":hover": {"backgroundColor": "#45a049"}
                 }),
                 html.Button("Clear Data", id="clear-btn", n_clicks=0, style={
-                    "backgroundColor": "#f44336", "color": "white", "padding": "10px 20px",
-                    "border": "none", "borderRadius": "5px", "cursor": "pointer"
-                })
+                    **button_style, "backgroundColor": "#f44336", "color": "white"
+                }),
+
             ]
         ),
 
-        html.Button("Calculate Averages", id="average-btn", n_clicks=0, style={
-        "backgroundColor": "#008CBA", "color": "white", "padding": "10px 20px",
-        "border": "none", "borderRadius": "5px", "cursor": "pointer"
+       html.Button("Calculate Averages", id="average-btn", n_clicks=0, style={
+    **button_style, "backgroundColor": "#008CBA", "color": "white"
 }),
 
 
@@ -132,19 +157,31 @@ app.layout = html.Div(
 # )
 
 
-        html.Div(
-            id="loading-wrapper",
-            style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "20px"},
-            children=[
-                dcc.Graph(id="encryption-time-graph"),
-                dcc.Graph(id="decryption-time-graph"),
-                dcc.Graph(id="cpu-usage-graph"),
-                dcc.Graph(id="memory-usage-graph")
-            ]
-        )        
+    html.Div(
+    id="loading-wrapper",
+    style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "20px"},
+        children=[
+            dcc.Loading(id="loading-enc-time", type="circle", children=[dcc.Graph(id="encryption-time-graph")]),
+            dcc.Loading(id="loading-dec-time", type="circle", children=[dcc.Graph(id="decryption-time-graph")]),
+            dcc.Loading(id="loading-cpu", type="circle", children=[dcc.Graph(id="cpu-usage-graph")]),
+            dcc.Loading(id="loading-mem", type="circle", children=[dcc.Graph(id="memory-usage-graph")])
+        ]
+    ),   
 
     ]
 )
+
+button_style = {
+    "padding": "14px 28px",
+    "fontSize": "16px",
+    "borderRadius": "12px",
+    "border": "none",
+    "cursor": "pointer",
+    "fontWeight": "600",
+    "transition": "all 0.3s ease",
+    "boxShadow": "0 4px 12px rgba(0, 0, 0, 0.1)",
+}
+
 
 
 @callback(
