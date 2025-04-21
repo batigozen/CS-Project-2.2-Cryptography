@@ -1,16 +1,16 @@
 import csv
 from dash import Dash, callback, dcc, html, callback_context
+import dash
 from dash.dependencies import Input, Output, State
 import os
 import pandas as pd
 from benchmark.logger import DataLogger
 from benchmark.runner import EncryptionManager
-
+from ui.chat import create_chat_layout
 DataLogger.init_csv()
 
 app = Dash(__name__)
 app.title = "Encryption Benchmark Visualizer"
-
 
 button_style = {
     "padding": "12px 24px",
@@ -23,168 +23,250 @@ button_style = {
     "fontWeight": "bold"
 }
 
-
-app.layout = html.Div(
-    style={
-    "fontFamily": "Segoe UI, sans-serif",
-    "margin": "10px",
-    "padding": "20px",
-    "borderRadius": "10px",
-    "backgroundColor": "#e8efff",
-},
-
-
-    children=[
-        html.H1("Encryption Performance Visualizer", 
-                style={"textAlign": "center",
-                       "color": "#333", "fontSize": "40px", "marginBottom": "20px",
-                       "fontWeight": "bold"}),
-
-        html.Div(
-            style={"display": "flow", "gridTemplateColumns": "1fr 1fr", "gap": "20px", "marginBottom": "30px"},
-            children=[
-                html.Div([
-                    html.Label("Select Algorithm:", style={"fontWeight": "bold", 
-                                                           "marginBottom": "10px",
-                                                           "fontSize": "30px"}),
-                    dcc.Checklist(
-                    id="algorithm-checklist",
-                    options=[
-                        {"label": "AES-GCM", "value": "AES-GCM"},
-                        {"label": "Double Ratchet", "value": "DoubleRatchet"},
-                        {"label": "Hybrid (AES+RSA)", "value": "Hybrid"},
-                        {"label": "TreeKEM", "value": "TreeKEM"}
-                    ],
-                    value=["AES-GCM"],  # default selection
-                    labelStyle={"marginBottom": "8px", "fontSize": "18px"},
-                        style={
-                            "fontWeight": "bold",
-                            "padding": "10px",
-                            "borderRadius": "8px",
-                            "backgroundColor": "#f0f4ff",
-                            "width": "100%",
-                        }),
-                ]),
-                html.Div([
-                    html.Label("Graph X-Axis:", style={"fontWeight": "bold",
-                                                           "marginBottom": "10px",
-                                                           "fontSize": "25px"}),
-                    dcc.RadioItems(
-                        id="xaxis-radio",
-                        options=[
-                            {"label": "Group Size", "value": "Group Size"},
-                            {"label": "Message Size", "value": "Message Size"}
-                        ],
-                        value="Group Size",
-                        labelStyle={"marginBottom": "8px", "fontSize": "18px"},
-                            style={
-                                "fontWeight": "bold",
-                                "padding": "10px",
-                                "borderRadius": "8px",
-                                "backgroundColor": "#f0f4ff",
-                                "width": "100%",
-                            }
-                        )
-                ])
-            ]
-        ),
-
-        html.Div(
-            style={"display": "flex", "gap": "20px", "marginBottom": "20px"},
-            children=[
-                html.Div([
-                    html.Label("Group Size:", style={"fontWeight": "bold", 
-                                                     "marginBottom": "10px",
-                                                           "fontSize": "25px"}),
-                    dcc.Dropdown(
-                        id="group-size-dropdown",
-                        options=[{"label": str(size), "value": size} for size in [5, 50, 100, 1000, 10000]],
-                        value=5,
-                        style={
-                            "fontWeight": "bold",
-                            "width": "100%",
-                            "padding": "8px",
-                            "borderRadius": "8px"
-                        }
-                    ),
-                ]),
-                html.Div([
-                    html.Label("Message Size (Bytes):", style={"fontWeight": "bold", 
-                                                               "marginBottom": "10px",
-                                                           "fontSize": "25px",}),
-                    dcc.Dropdown(
-                        id="message-size-dropdown",
-                        options=[{"label": f"{size}B", "value": size} for size in [128, 1024, 10240]],
-                        value=128,
-                        style={
-                            "fontWeight": "bold",
-                            "width": "100%",
-                            "padding": "8px",
-                            "borderRadius": "8px"
-                        }
-                    ),
-                ]),
-            ]
-        ),
-
-        html.Div(
-            style={"display": "flex", "gap": "20px", "marginBottom": "30px"},
-            children=[
-                html.Button("Simulate", id="simulate-btn", n_clicks=0, style={
-                    **button_style, "backgroundColor": "#4CAF50", "color": "white", ":hover": {"backgroundColor": "#45a049"}
-                }),
-                html.Button("Clear Data", id="clear-btn", n_clicks=0, style={
-                    **button_style, "backgroundColor": "#f44336", "color": "white"
-                }),
-
-            ]
-        ),
-
-       html.Button("Calculate Averages", id="average-btn", n_clicks=0, style={
-    **button_style, "backgroundColor": "#008CBA", "color": "white"
-}),
-
-
-#         dcc.Loading(
-#     id="loading-wrapper",
-#     type="circle",
-#     children=html.Div(id="loading-output", children=[
-#         dcc.Graph(id="encryption-time-graph"),
-#         dcc.Graph(id="decryption-time-graph"),
-#         dcc.Graph(id="cpu-usage-graph"),
-#         dcc.Graph(id="memory-usage-graph")
-#     ])
-# )
-
-
-    html.Div(
-    id="loading-wrapper",
-    style={"display": "grid", "gridTemplateColumns": "1fr 1fr", "gap": "20px"},
+# Encryption Visualizer Layout
+def create_visualizer_layout():
+    return html.Div(
+        style={
+            "fontFamily": "Segoe UI, sans-serif",
+            "margin": "10px",
+            "padding": "20px",
+            "borderRadius": "10px",
+            "backgroundColor": "#e8efff",
+        },
         children=[
-            dcc.Loading(id="loading-enc-time", type="circle", children=[dcc.Graph(id="encryption-time-graph")]),
-            dcc.Loading(id="loading-dec-time", type="circle", children=[dcc.Graph(id="decryption-time-graph")]),
-            dcc.Loading(id="loading-cpu", type="circle", children=[dcc.Graph(id="cpu-usage-graph")]),
-            dcc.Loading(id="loading-mem", type="circle", children=[dcc.Graph(id="memory-usage-graph")])
-        ]
-    ),   
+            html.H1(
+                "Encryption Performance Visualizer",
+                style={
+                    "textAlign": "center",
+                    "color": "#333",
+                    "fontSize": "40px",
+                    "marginBottom": "20px",
+                    "fontWeight": "bold",
+                },
+            ),
+            html.Div(
+                style={
+                    "display": "flow",
+                    "gridTemplateColumns": "1fr 1fr",
+                    "gap": "20px",
+                    "marginBottom": "30px",
+                },
+                children=[
+                    html.Div(
+                        [
+                            html.Label(
+                                "Select Algorithm:",
+                                style={
+                                    "fontWeight": "bold",
+                                    "marginBottom": "10px",
+                                    "fontSize": "30px",
+                                },
+                            ),
+                            dcc.Checklist(
+                                id="algorithm-checklist",
+                                options=[
+                                    {"label": "AES-GCM", "value": "AES-GCM"},
+                                    {"label": "Double Ratchet", "value": "DoubleRatchet"},
+                                    {"label": "Hybrid (AES+RSA)", "value": "Hybrid"},
+                                    {"label": "TreeKEM", "value": "TreeKEM"},
+                                ],
+                                value=["AES-GCM"],  # default selection
+                                labelStyle={"marginBottom": "8px", "fontSize": "18px"},
+                                style={
+                                    "fontWeight": "bold",
+                                    "padding": "10px",
+                                    "borderRadius": "8px",
+                                    "backgroundColor": "#f0f4ff",
+                                    "width": "100%",
+                                },
+                            ),
+                        ]
+                    ),
+                    html.Div(
+                        [
+                            html.Label(
+                                "Graph X-Axis:",
+                                style={
+                                    "fontWeight": "bold",
+                                    "marginBottom": "10px",
+                                    "fontSize": "25px",
+                                },
+                            ),
+                            dcc.RadioItems(
+                                id="xaxis-radio",
+                                options=[
+                                    {"label": "Group Size", "value": "Group Size"},
+                                    {"label": "Message Size", "value": "Message Size"},
+                                ],
+                                value="Group Size",
+                                labelStyle={"marginBottom": "8px", "fontSize": "18px"},
+                                style={
+                                    "fontWeight": "bold",
+                                    "padding": "10px",
+                                    "borderRadius": "8px",
+                                    "backgroundColor": "#f0f4ff",
+                                    "width": "100%",
+                                },
+                            ),
+                        ]
+                    ),
+                ],
+            ),
+            html.Div(
+                style={"display": "flex", "gap": "20px", "marginBottom": "20px"},
+                children=[
+                    html.Div(
+                        [
+                            html.Label(
+                                "Group Size:",
+                                style={
+                                    "fontWeight": "bold",
+                                    "marginBottom": "10px",
+                                    "fontSize": "25px",
+                                },
+                            ),
+                            dcc.Dropdown(
+                                id="group-size-dropdown",
+                                options=[
+                                    {"label": str(size), "value": size}
+                                    for size in [5, 50, 100, 1000, 10000]
+                                ],
+                                value=5,
+                                style={
+                                    "fontWeight": "bold",
+                                    "width": "100%",
+                                    "padding": "8px",
+                                    "borderRadius": "8px",
+                                },
+                            ),
+                        ]
+                    ),
+                    html.Div(
+                        [
+                            html.Label(
+                                "Message Size (Bytes):",
+                                style={
+                                    "fontWeight": "bold",
+                                    "marginBottom": "10px",
+                                    "fontSize": "25px",
+                                },
+                            ),
+                            dcc.Dropdown(
+                                id="message-size-dropdown",
+                                options=[
+                                    {"label": f"{size}B", "value": size}
+                                    for size in [128, 1024, 10240]
+                                ],
+                                value=128,
+                                style={
+                                    "fontWeight": "bold",
+                                    "width": "100%",
+                                    "padding": "8px",
+                                    "borderRadius": "8px",
+                                },
+                            ),
+                        ]
+                    ),
+                ],
+            ),
+            html.Div(
+                style={"display": "flex", "gap": "20px", "marginBottom": "30px"},
+                children=[
+                    html.Button(
+                        "Simulate",
+                        id="simulate-btn",
+                        n_clicks=0,
+                        style={
+                            **button_style,
+                            "backgroundColor": "#4CAF50",
+                            "color": "white",
+                            ":hover": {"backgroundColor": "#45a049"},
+                        },
+                    ),
+                    html.Button(
+                        "Clear Data",
+                        id="clear-btn",
+                        n_clicks=0,
+                        style={
+                            **button_style,
+                            "backgroundColor": "#f44336",
+                            "color": "white",
+                        },
+                    ),
+                ],
+            ),
+            html.Button(
+                "Calculate Averages",
+                id="average-btn",
+                n_clicks=0,
+                style={**button_style, "backgroundColor": "#008CBA", "color": "white"},
+            ),
+            html.Div(
+                id="loading-wrapper",
+                style={
+                    "display": "grid",
+                    "gridTemplateColumns": "1fr 1fr",
+                    "gap": "20px",
+                },
+                children=[
+                    dcc.Loading(
+                        id="loading-enc-time",
+                        type="circle",
+                        children=[dcc.Graph(id="encryption-time-graph")],
+                    ),
+                    dcc.Loading(
+                        id="loading-dec-time",
+                        type="circle",
+                        children=[dcc.Graph(id="decryption-time-graph")],
+                    ),
+                    dcc.Loading(
+                        id="loading-cpu",
+                        type="circle",
+                        children=[dcc.Graph(id="cpu-usage-graph")],
+                    ),
+                    dcc.Loading(
+                        id="loading-mem",
+                        type="circle",
+                        children=[dcc.Graph(id="memory-usage-graph")],
+                    ),
+                ],
+            ),
+        ],
+    )
 
+    
+
+
+# # Chat Layout
+# def create_chat_layout():
+#     return html.Div(
+#         create_chat_layout(),
+#     )
+
+
+# Main Layout with Tabs
+app.layout = html.Div(
+    [
+        dcc.Tabs(
+            id="tabs",
+            value="visualizer-tab",
+            children=[
+                dcc.Tab(
+                    label="Encryption Visualizer",
+                    value="visualizer-tab",
+                    children=create_visualizer_layout(),
+                ),
+                dcc.Tab(
+                    label="Group Chat",
+                    value="chat-tab",
+                    children=create_chat_layout(),
+                ),
+            ],
+        )
     ]
 )
 
-button_style = {
-    "padding": "14px 28px",
-    "fontSize": "16px",
-    "borderRadius": "12px",
-    "border": "none",
-    "cursor": "pointer",
-    "fontWeight": "600",
-    "transition": "all 0.3s ease",
-    "boxShadow": "0 4px 12px rgba(0, 0, 0, 0.1)",
-}
-
-
-
-@callback(
+@app.callback(
     [Output("encryption-time-graph", "figure"),
      Output("decryption-time-graph", "figure"),
      Output("cpu-usage-graph", "figure"),
@@ -196,9 +278,8 @@ button_style = {
     [State("algorithm-checklist", "value"),
     State("group-size-dropdown", "value"),
     State("message-size-dropdown", "value")]
-
 )
-def update_graphs(simulate_clicks, clear_clicks, xaxis_choice,average_clicks, algorithms, group_size, message_size):
+def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, algorithms, group_size, message_size):
     ctx = callback_context
     if not ctx.triggered:
         return {}, {}, {}, {}
@@ -358,6 +439,46 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice,average_clicks, al
     
     return fig_enc_time, fig_dec_time, fig_cpu, fig_mem
 
+@app.callback(
+    [Output("user1-status", "children"),
+     Output("user2-status", "children"),
+     Output("user1-chat-box", "children"),
+     Output("user2-chat-box", "children")],
+    [Input("user1-login-btn", "n_clicks"),
+     Input("user2-login-btn", "n_clicks"),
+     Input("send-btn", "n_clicks")],
+    [State("user1-username", "value"),
+     State("user1-password", "value"),
+     State("user2-username", "value"),
+     State("user2-password", "value"),
+     State("user1-message", "value"),
+     State("group-size-dropdown", "value")]
+)
+def handle_user_input(user1_login_clicks, user2_login_clicks, send_clicks, user1_username, user1_password, user2_username, user2_password, user1_message, group_size):
+    triggered_id = dash.callback_context.triggered[0]['prop_id'].split('.')[0]
+
+    # User login logic
+    user1_status = "Logged in as User 1"
+    user2_status = "Logged in as User 2"
+    chat_box_user1 = "User 1: Ready to send messages"
+    chat_box_user2 = "User 2: Waiting for messages"
+
+    if triggered_id == "user1-login-btn" and user1_username and user1_password:
+        # Simulate user 1 login logic
+        user1_status = f"User 1 logged in as {user1_username}"
+        chat_box_user1 = "User 1: Ready to send messages"
+    elif triggered_id == "user2-login-btn" and user2_username and user2_password:
+        # Simulate user 2 login logic
+        user2_status = f"User 2 logged in as {user2_username}"
+        chat_box_user2 = "User 2: Waiting for messages"
+
+    # Handle message sending
+    if triggered_id == "send-btn" and user1_message:
+        # Simulate sending a message
+        chat_box_user1 += f"\nUser 1 (Group {group_size}): {user1_message}"
+        chat_box_user2 += f"\nUser 2 (Group {group_size}): {user1_message}"
+
+    return user1_status, user2_status, chat_box_user1, chat_box_user2
 
 if __name__ == "__main__":
     app.run(debug=True)
