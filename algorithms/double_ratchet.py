@@ -211,6 +211,8 @@ def send_and_receive(author: str,
           f"{recovered.decode()} ({enc:.2f} ms enc / {dec_ms:.2f} ms dec)")
 
 
+    
+
 ## DEMO
 if __name__ == "__main__":
     dr = DoubleRatchet()

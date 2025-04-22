@@ -1,4 +1,5 @@
 import csv
+import time
 from dash import Dash, callback, dcc, html, callback_context
 import dash
 from dash.dependencies import Input, Output, State
@@ -6,6 +7,8 @@ import os
 import pandas as pd
 from benchmark.logger import DataLogger
 from benchmark.runner import EncryptionManager
+from simulation import users
+from ui import chat
 from ui.chat import create_chat_layout
 from ui.chat import group_messages
 DataLogger.init_csv()
@@ -444,32 +447,76 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
 
 @app.callback(
     [Output("user1-chat-box", "children"),
-     Output("user2-chat-box", "children")],
+     Output("user2-chat-box", "children"),
+     Output("enc-time-output", "children"),
+     Output("dec-time-output", "children"),
+     Output("overhead-output", "children")],
     [Input("send-btn", "n_clicks"),
      Input("add-user-btn", "n_clicks"),
      Input("remove-user-btn", "n_clicks")],
     [State("user1-message", "value"),
-    State("group-size-dropdown", "value"),
-    State("algorithm-checklist", "value"),
-     ]
+     State("group-size-dropdown", "value"),
+     State("algorithm-checklist", "value")]
 )
-def handle_message_send(send_clicks, add_user_click, remove_user_click,  user1_message, group_size, algorithms):
+def handle_message_send(send_clicks, add_user_click, remove_user_click, user1_message, group_size, algorithms):
     ctx = callback_context
-    if not send_clicks or not user1_message:
-        return dash.no_update, dash.no_update
+    if not ctx.triggered:
+        return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
+    trigger_id = ctx.triggered_id
+    group_users = users.load_group_users()
 
-    # Add message to the group-specific list for User 1 and User 2
-    group_messages[group_size].append(f"User 1 (Group {group_size}): {user1_message}")
-    group_messages[group_size].append(f"User 2 (Group {group_size}): {user1_message}")
+    # Ensure group is initialized
+    group_size_str = str(group_size)
+    if group_size_str not in group_users:
+        group_users[group_size_str] = ["User 1", "User 2"]
+        users.save_group_users(group_users)
 
-    # Prepare the chat box content for each user:
-    # User 1 sees only their sent messages
-    user1_chat_box = [html.Div(message) for message in group_messages[group_size] if "User 1" in message]
+    if trigger_id == "add-user-btn":
+        new_user = f"User {len(group_users[group_size_str]) + 1}"
+        group_users[group_size_str].append(new_user)
+        users.save_group_users(group_users)
 
-    # User 2 sees only User 1's messages (received messages)
-    user2_chat_box = [html.Div(message) for message in group_messages[group_size] if "User 1" in message]
+        for algo in algorithms:
+            start_time = time.time()
+                ##  TODO: REKEY
+            elapsed = (time.time() - start_time) * 1000
+            print(f"[{algo}] Rekey time after adding {new_user}: {elapsed:.2f} ms")
 
-    return user1_chat_box, user2_chat_box
+        return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
+    elif trigger_id == "remove-user-btn":
+        if len(group_users[group_size_str]) > 2:
+            removed_user = group_users[group_size_str].pop()
+            users.save_group_users(group_users)
+
+            for algo in algorithms:
+                start_time = time.time()
+                ##  TODO: REKEY
+                elapsed = (time.time() - start_time) * 1000
+                print(f"[{algo}] Rekey time after removing {removed_user}: {elapsed:.2f} ms")
+
+        return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
+    elif trigger_id == "send-btn" and user1_message:
+        # Run the test on the user input message
+        enc_times = []
+        dec_times = []
+        overheads = []
+
+        for algo in algorithms:
+            encryption_manager = EncryptionManager(algo)
+            enc_time, dec_time, overhead = encryption_manager.run_test2(group_size, len(user1_message), user1_message)
+            enc_times.append(f"{algo} - Avg Encryption Time: {enc_time:.2f} ms")
+            dec_times.append(f"{algo} - Avg Decryption Time: {dec_time:.2f} ms")
+            overheads.append(f"{algo} - Avg Overhead: {overhead:.2f} bytes")
+
+        group_messages[group_size].append(f"User 1 (Group {group_size}): {user1_message}")
+        group_messages[group_size].append(f"User 2 (Group {group_size}): {user1_message}")
+
+        user1_chat_box = [html.Div(msg) for msg in group_messages[group_size] if "User 1" in msg]
+        user2_chat_box = [html.Div(msg) for msg in group_messages[group_size] if "User 1" in msg]
+        
+        return user1_chat_box, user2_chat_box, "\n".join(enc_times), "\n".join(dec_times), "\n".join(overheads)
+
+    return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
 
 if __name__ == "__main__":
     app.run(debug=True)

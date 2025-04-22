@@ -18,3 +18,4 @@ class AESGCM:
         plaintext = cipher.decrypt_and_verify(ciphertext, tag)
         dec_time = (time.perf_counter() - start_time) * 1000  # Convert to ms
         return plaintext, dec_time
+    

@@ -1,5 +1,13 @@
 from dash import dcc, html, Input, Output, State
 import json
+
+
+
+group_users = {5: ["User 1", "User 2"], 50: ["User 1", "User 2"], 100: ["User 1", "User 2"],
+               1000: ["User 1", "User 2"], 10000: ["User 1", "User 2"]}
+
+
+
 # Store messages for each group size
 group_messages = {5: [], 50: [], 100: [], 1000: [], 10000: []}
 
@@ -59,5 +67,13 @@ def create_chat_layout():
                 html.H4("User 2 (Receiver)"),
                 html.Div(id="user2-chat-box", children=[], style={"border": "1px solid #ccc", "padding": "10px", "height": "300px", "overflowY": "scroll"})
             ], style={"width": "45%", "display": "inline-block", "verticalAlign": "top", "padding": "20px"}),
-        ])
+        ]),
+
+
+        html.Div([
+        html.H4("Encryption Test Results"),
+        html.Div(id="enc-time-output", style={"margin-top": "10px"}),
+        html.Div(id="dec-time-output", style={"margin-top": "10px"}),
+        html.Div(id="overhead-output", style={"margin-top": "10px"}),
+    ])
     ], style={"padding": "40px"})
