@@ -7,6 +7,7 @@ import pandas as pd
 from benchmark.logger import DataLogger
 from benchmark.runner import EncryptionManager
 from ui.chat import create_chat_layout
+from ui.chat import group_messages
 DataLogger.init_csv()
 
 app = Dash(__name__)
@@ -244,25 +245,27 @@ def create_visualizer_layout():
 #     )
 
 
-# Main Layout with Tabs
+# Main Layout without tabs
 app.layout = html.Div(
     [
-        dcc.Tabs(
-            id="tabs",
-            value="visualizer-tab",
-            children=[
-                dcc.Tab(
-                    label="Encryption Visualizer",
-                    value="visualizer-tab",
-                    children=create_visualizer_layout(),
-                ),
-                dcc.Tab(
-                    label="Group Chat",
-                    value="chat-tab",
-                    children=create_chat_layout(),
-                ),
-            ],
-        )
+        # dcc.Tabs(
+        #     id="tabs",
+        #     value="visualizer-tab",
+        #     children=[
+        #         dcc.Tab(
+        #             label="Encryption Visualizer",
+        #             value="visualizer-tab",
+        #             children=create_visualizer_layout(),
+        #         ),
+        #         dcc.Tab(
+        #             label="Group Chat",
+        #             value="chat-tab",
+        #             children=create_chat_layout(),
+        #         ),
+        #     ],
+        # )
+        create_visualizer_layout(),
+        create_chat_layout(),
     ]
 )
 
@@ -440,45 +443,33 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
     return fig_enc_time, fig_dec_time, fig_cpu, fig_mem
 
 @app.callback(
-    [Output("user1-status", "children"),
-     Output("user2-status", "children"),
-     Output("user1-chat-box", "children"),
+    [Output("user1-chat-box", "children"),
      Output("user2-chat-box", "children")],
-    [Input("user1-login-btn", "n_clicks"),
-     Input("user2-login-btn", "n_clicks"),
-     Input("send-btn", "n_clicks")],
-    [State("user1-username", "value"),
-     State("user1-password", "value"),
-     State("user2-username", "value"),
-     State("user2-password", "value"),
-     State("user1-message", "value"),
-     State("group-size-dropdown", "value")]
+    [Input("send-btn", "n_clicks"),
+     Input("add-user-btn", "n_clicks"),
+     Input("remove-user-btn", "n_clicks")],
+    [State("user1-message", "value"),
+    State("group-size-dropdown", "value"),
+    State("algorithm-checklist", "value"),
+     ]
 )
-def handle_user_input(user1_login_clicks, user2_login_clicks, send_clicks, user1_username, user1_password, user2_username, user2_password, user1_message, group_size):
-    triggered_id = dash.callback_context.triggered[0]['prop_id'].split('.')[0]
+def handle_message_send(send_clicks, add_user_click, remove_user_click,  user1_message, group_size, algorithms):
+    ctx = callback_context
+    if not send_clicks or not user1_message:
+        return dash.no_update, dash.no_update
 
-    # User login logic
-    user1_status = "Logged in as User 1"
-    user2_status = "Logged in as User 2"
-    chat_box_user1 = "User 1: Ready to send messages"
-    chat_box_user2 = "User 2: Waiting for messages"
+    # Add message to the group-specific list for User 1 and User 2
+    group_messages[group_size].append(f"User 1 (Group {group_size}): {user1_message}")
+    group_messages[group_size].append(f"User 2 (Group {group_size}): {user1_message}")
 
-    if triggered_id == "user1-login-btn" and user1_username and user1_password:
-        # Simulate user 1 login logic
-        user1_status = f"User 1 logged in as {user1_username}"
-        chat_box_user1 = "User 1: Ready to send messages"
-    elif triggered_id == "user2-login-btn" and user2_username and user2_password:
-        # Simulate user 2 login logic
-        user2_status = f"User 2 logged in as {user2_username}"
-        chat_box_user2 = "User 2: Waiting for messages"
+    # Prepare the chat box content for each user:
+    # User 1 sees only their sent messages
+    user1_chat_box = [html.Div(message) for message in group_messages[group_size] if "User 1" in message]
 
-    # Handle message sending
-    if triggered_id == "send-btn" and user1_message:
-        # Simulate sending a message
-        chat_box_user1 += f"\nUser 1 (Group {group_size}): {user1_message}"
-        chat_box_user2 += f"\nUser 2 (Group {group_size}): {user1_message}"
+    # User 2 sees only User 1's messages (received messages)
+    user2_chat_box = [html.Div(message) for message in group_messages[group_size] if "User 1" in message]
 
-    return user1_status, user2_status, chat_box_user1, chat_box_user2
+    return user1_chat_box, user2_chat_box
 
 if __name__ == "__main__":
     app.run(debug=True)
