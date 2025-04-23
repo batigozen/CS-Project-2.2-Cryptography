@@ -480,6 +480,7 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         for algo in algorithms:
             manager = EncryptionManager(algo)
             elapsed = manager.add_user(len(group_users[group_size_str]))
+            print(f"[{algo}] Users: {len(group_users[group_size_str])}")
             print(f"[{algo}] Rekey time after adding {new_user}: {elapsed:.2f} ms")
 
         return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
@@ -497,14 +498,14 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
     elif trigger_id == "clear-users-btn":
         for i in range (2, len(group_users[group_size_str])):
             removed_user = group_users[group_size_str].pop()
-            users.save_group_users(group_users)
+        users.save_group_users(group_users)
 
-            for algo in algorithms:
-                #start_time = time.time()
-                manager = EncryptionManager(algo)
-                elapsed = manager.add_user(len(group_users[group_size_str]))
-                #elapsed = (time.time() - start_time) * 1000
-                print(f"[{algo}] Rekey time after removing {removed_user}:: {elapsed:.2f} ms")
+        for algo in algorithms:
+            #start_time = time.time()
+            manager = EncryptionManager(algo)
+            elapsed = manager.add_user(len(group_users[group_size_str]))
+            #elapsed = (time.time() - start_time) * 1000
+            print(f"[{algo}] Rekey time after removing {removed_user}:: {elapsed:.2f} ms")
 
         return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
     elif trigger_id == "send-btn" and user1_message:

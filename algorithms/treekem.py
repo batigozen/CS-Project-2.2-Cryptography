@@ -1,5 +1,5 @@
-import time
 from Crypto.PublicKey import RSA
+import time
 from Crypto.Cipher import PKCS1_OAEP, AES
 from Crypto.Util.Padding import pad, unpad
 from Crypto.Random import get_random_bytes
@@ -13,7 +13,7 @@ class TreeKEM:
         self.user_leaves = list(range(self.group_size))  # Just use leaf indices
 
     def generate_keypair(self):
-        key = RSA.generate(2048)
+        key = RSA.generate(1024)
         public_key = key.publickey()
         private_key = key
         return public_key, private_key
@@ -85,15 +85,21 @@ class TreeKEM:
 
         return plaintext, dec_time
     
-    def update_group(self, new_size):
-        old_size = len(self.user_leaves)
-        
+    def update_group(self, old_size, new_size):
+        #old_size = len(self.user_leaves)
+        print("Old: ", old_size)
+        print("New: ", new_size)
+        self.user_leaves = list(range(old_size))
+                
         if new_size > old_size:
             # Add new user: simulate adding new leaf, rekeying path to root
-            self.user_leaves.append(len(self.user_leaves))
-            
+            #self.user_leaves.append(old_size)
+
             needed_height = (len(self.user_leaves) - 1).bit_length() + 1
+            print(f"[DEBUG] Users: {len(self.user_leaves)}, Needed height: {needed_height}, Current height: {self.tree_height}")
+
             if needed_height > self.tree_height:
+                print(f"[DEBUG] Expanding tree from height {self.tree_height} to {needed_height}")
                 self.expand_tree(needed_height)
             
             self.rekey_tree()
@@ -104,11 +110,18 @@ class TreeKEM:
             self.rekey_tree()
 
     def expand_tree(self, new_height):
-        """Add nodes to grow the tree to a new height."""
-        additional_nodes = 2 ** new_height - 1 - len(self.nodes)
-        for _ in range(additional_nodes):
+        """Expand the binary tree to a new height by adding new nodes."""
+        total_nodes_needed = 2 ** new_height - 1
+        current_node_count = len(self.nodes)
+        nodes_to_add = total_nodes_needed - current_node_count
+
+        for _ in range(nodes_to_add):
             public_key, private_key = self.generate_keypair()
+
             self.nodes.append({'public_key': public_key, 'private_key': private_key})
+            if _ % 10 == 0:
+                print(f"[DEBUG] Generated {_}/{nodes_to_add} nodes...")
+        
         self.tree_height = new_height
         
     def rekey_tree(self):
@@ -124,10 +137,8 @@ class TreeKEM:
             for node_index in path:
                 if node_index not in updated_nodes:
                     public_key, private_key = self.generate_keypair()
-                    self.nodes[node_index] = {
-                        'public_key': public_key,
-                        'private_key': private_key
-                    }
+                    self.nodes[node_index] = {'public_key': public_key, 'private_key': private_key} # rekey mechanism
+                    print(f"[DEBUG] Rekeyed node {node_index}.")
                     updated_nodes.add(node_index)
             
     def get_path_to_root(self, leaf_index):

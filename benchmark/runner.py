@@ -43,6 +43,7 @@ class EncryptionManager:
             elif self.mainAlgorithm == "TreeKEM":
                 ciphertext, iv, key, enc_time = engine.encrypt(plaintext)
                 _, dec_time = engine.decrypt(key, iv, ciphertext)
+                engine.print_tree()
             elif self.mainAlgorithm == "DoubleRatchet":
                 nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, key)
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, key)
@@ -81,7 +82,6 @@ class EncryptionManager:
             elif self.mainAlgorithm == "TreeKEM":
                 ciphertext, iv, key, enc_time = engine.encrypt(plaintext)
                 _, dec_time = engine.decrypt(key, iv, ciphertext)
-                print
             else:
                 nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, key)
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, key)
@@ -125,12 +125,13 @@ class EncryptionManager:
         
         if self.mainAlgorithm == "TreeKEM":
             # TreeKEM handles group updates efficiently
-            engine.update_group(group_size + 1)
+            engine.update_group(group_size, group_size + 1)
+            print("size: ", group_size)
             engine.print_tree()
 
         elif self.mainAlgorithm == "DoubleRatchet":
             # For Double Ratchet, we need to establish new sessions with all existing users
-            engine.update_group(group_size + 1) #todo, placeholder
+            engine.update_group(group_size, group_size + 1) #todo, placeholder
             # Each existing user needs to establish a new session with the new user
         
         elapsed = (time.time() - start_time) * 1000
@@ -146,9 +147,9 @@ class EncryptionManager:
         start_time = time.time()
         
         if self.mainAlgorithm == "TreeKEM":
-            self.active_groups[group_size].update_group(group_size - 1)
+            self.active_groups[group_size].update_group(group_size, group_size - 1)
         elif self.mainAlgorithm == "DoubleRatchet":
-            engine.update_group(group_size - 1)
+            engine.update_group(group_size, group_size - 1)
         
         elapsed = (time.time() - start_time) * 1000
         DataLogger.log_rekey_time(self.mainAlgorithm, group_size, elapsed, "remove")
