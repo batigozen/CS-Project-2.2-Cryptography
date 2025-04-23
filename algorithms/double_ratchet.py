@@ -31,7 +31,6 @@ class DoubleRatchet:
 
     def __init__(self):
         self.name = "DoubleRatchet"
-
     def encrypt(self, plaintext: bytes, key: bytes):
         """
         Encrypt plaintext using AES.

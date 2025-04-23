@@ -28,6 +28,15 @@ class DataLogger:
                              cpu_usage, memory_usage, overhead])
 
     @staticmethod
+    def log_rekey_time(algorithm, group_size, time_ms, operation_type):
+        """Logs rekeying operations for analysis"""
+        with open("rekey_logs.csv", 'a', newline='') as f:
+            writer = csv.writer(f)
+            if os.stat("rekey_logs.csv").st_size == 0:  # Write header if empty
+                writer.writerow(["Algorithm", "Group Size", "Operation", "Time (ms)"])
+            writer.writerow([algorithm, group_size, operation_type, time_ms])
+            
+    @staticmethod
     def load_data():
         if os.path.exists(LOG_FILE):
             return pd.read_csv(LOG_FILE)

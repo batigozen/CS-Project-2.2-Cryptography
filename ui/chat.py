@@ -49,6 +49,17 @@ def create_chat_layout():
                             "color": "white",
                             ":hover": {"backgroundColor": "#e53935"},
                         },
+                    ),      
+        html.Button(
+                        "Clear Users(Only leave 2)",
+                        id="clear-users-btn",
+                        n_clicks=0,
+                        style={
+                            **button_style,
+                            "backgroundColor": "#f44336",
+                            "color": "white",
+                            ":hover": {"backgroundColor": "#e53935"},
+                        },
                     ),            
 
 
