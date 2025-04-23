@@ -90,7 +90,7 @@ class EncryptionManager:
             total_dec_time += dec_time
             #total_overhead += len(ciphertext) - len(plaintext)
             if self.mainAlgorithm == "AES-GCM" or self.mainAlgorithm == "DoubleRatchet":
-                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
+                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext) #more accurate overhead calculations
             elif self.mainAlgorithm == "TreeKEM":
                 total_overhead += len(ciphertext) + len(iv) - len(plaintext)
             elif self.mainAlgorithm == "Hybrid":
