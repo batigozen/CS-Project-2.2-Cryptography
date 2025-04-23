@@ -5,9 +5,9 @@ from algorithms.double_ratchet import DoubleRatchet
 from algorithms.treekem import TreeKEM
 from algorithms.hybrid import HybridEncryption
 class EncryptionManager:
-    mainAlgorithm = ""
     def __init__(self, algorithm="AES-GCM"):
         self.mainAlgorithm = algorithm
+        self.groups = {}
         if algorithm == "AES-GCM":
             self.engine = AESGCM()
                         
