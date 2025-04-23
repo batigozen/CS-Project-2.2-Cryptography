@@ -1,3 +1,4 @@
+import random
 from Crypto.PublicKey import RSA
 import time
 from Crypto.Cipher import PKCS1_OAEP, AES
@@ -89,7 +90,12 @@ class TreeKEM:
         #old_size = len(self.user_leaves)
         print("Old: ", old_size)
         print("New: ", new_size)
-        self.user_leaves = list(range(old_size))
+        
+        if not self.user_leaves or len(self.user_leaves) != old_size:
+            self.user_leaves = list(range(old_size))
+        #else:
+         #   self.user_leaves = list(range(new_size))
+
                 
         if new_size > old_size:
             # Add new user: simulate adding new leaf, rekeying path to root
@@ -102,12 +108,19 @@ class TreeKEM:
                 print(f"[DEBUG] Expanding tree from height {self.tree_height} to {needed_height}")
                 self.expand_tree(needed_height)
             
-            self.rekey_tree()
-            
+            self.user_leaves.append(old_size)
+            self.rekey_tree(affected_leaf=old_size)
+                        
         elif new_size < old_size and new_size >= 2:
             # Remove last user: simulate pruning leaf and updating keys on path to root
-            self.user_leaves.pop()
-            self.rekey_tree()
+            removed_leaf = self.user_leaves.pop()
+            parent_index = (removed_leaf - 1) // 2
+            print(f"[DEBUG] Removed user at leaf {removed_leaf}")     
+
+            self.rekey_tree(affected_leaf=parent_index)    
+            if len(self.user_leaves) <= 2 ** (self.tree_height - 2):
+                self.shrink_tree()
+                    
 
     def expand_tree(self, new_height):
         """Expand the binary tree to a new height by adding new nodes."""
@@ -124,27 +137,61 @@ class TreeKEM:
         
         self.tree_height = new_height
         
-    def rekey_tree(self):
-        """Simulate rekeying for a user change by updating keys along affected paths."""
+    def shrink_tree(self):
+        """Shrink the binary tree height if too many nodes are unused."""
+        if not self.user_leaves:
+            return
+        
+        required_height = 1
+        while (2 ** (required_height - 1)) < len(self.user_leaves):
+            required_height += 1
+
+        if required_height < self.tree_height:
+            print(f"[DEBUG] Shrinking tree from height {self.tree_height} to {required_height}")
+            new_node_count = 2 ** required_height - 1
+            self.nodes = self.nodes[:new_node_count]
+            self.tree_height = required_height
+            self.group_size = 2 ** (self.tree_height - 1)
+
+            self.rekey_tree(affected_leaf=0)  # Rekey from root
+            
+            #for idx in range(new_node_count):
+             #   public_key, private_key = self.generate_keypair()
+              #  self.nodes[idx] = {'public_key': public_key, 'private_key': private_key}
+               # if idx % 10 == 0:
+                #    print(f"[DEBUG] Regenerated keys for node {idx}")
+
+
+    def rekey_tree(self, affected_leaf =None):
         if not self.user_leaves:
             return
 
-        affected_leaves = [self.user_leaves[-1]]  # Just the most recent for demo
-        updated_nodes = set()
-
-        for leaf in affected_leaves:
-            path = self.get_path_to_root(leaf)
-            for node_index in path:
-                if node_index not in updated_nodes:
-                    public_key, private_key = self.generate_keypair()
-                    self.nodes[node_index] = {'public_key': public_key, 'private_key': private_key} # rekey mechanism
-                    print(f"[DEBUG] Rekeyed node {node_index}.")
-                    updated_nodes.add(node_index)
+        if affected_leaf is None or affected_leaf >= len(self.nodes):
+            affected_leaf = random.choice(self.user_leaves)
             
-    def get_path_to_root(self, leaf_index):
-        """Return list of node indices from a leaf to the root in a binary tree."""
+        path = self.get_path_to_root(affected_leaf)
+        #updated_nodes = set()
+
+        for node_index in path:
+            if node_index >= len(self.nodes):
+                self.expand_tree((node_index + 1).bit_length() + 1)
+                
+            public_key, private_key = self.generate_keypair()
+            self.nodes[node_index] = {
+                'public_key': public_key, 
+                'private_key': private_key
+            }
+        #for node_index in path:
+         #   if node_index not in updated_nodes:
+          #      public_key, private_key = self.generate_keypair()
+           #     self.nodes[node_index] = {'public_key': public_key, 'private_key': private_key} # rekey mechanism
+            #    print(f"[DEBUG] Rekeyed node {node_index}.")
+             #   updated_nodes.add(node_index)
+            
+    def get_path_to_root(self, start_index):
+        """Return list of node indices from a node to the root in a binary tree."""
         path = []
-        index = leaf_index
+        index = start_index
 
         while index >= 0:
             path.append(index)

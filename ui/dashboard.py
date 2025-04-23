@@ -448,6 +448,7 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
 @app.callback(
     [Output("user1-chat-box", "children"),
      Output("user2-chat-box", "children"),
+     Output("rekey-time-output", "children"),
      Output("enc-time-output", "children"),
      Output("dec-time-output", "children"),
      Output("overhead-output", "children")],
@@ -462,7 +463,7 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
 def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_users_click, user1_message, group_size, algorithms):
     ctx = callback_context
     if not ctx.triggered:
-        return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
+        return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
     trigger_id = ctx.triggered_id
     group_users = users.load_group_users()
 
@@ -473,6 +474,8 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         users.save_group_users(group_users)
 
     if trigger_id == "add-user-btn":
+        rekey_times = []
+        
         new_user = f"User {len(group_users[group_size_str]) + 1}"
         group_users[group_size_str].append(new_user)
         users.save_group_users(group_users)
@@ -482,32 +485,37 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
             elapsed = manager.add_user(len(group_users[group_size_str]))
             print(f"[{algo}] Users: {len(group_users[group_size_str])}")
             print(f"[{algo}] Rekey time after adding {new_user}: {elapsed:.2f} ms")
-
-        return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
+            rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
+        return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
+    
     elif trigger_id == "remove-user-btn":
-        if len(group_users[group_size_str]) > 2:
+        rekey_times = []
+        
+        current_size = len(group_users[group_size_str])
+        if current_size > 2:
             removed_user = group_users[group_size_str].pop()
             users.save_group_users(group_users)
 
             for algo in algorithms:
                 manager = EncryptionManager(algo)
-                elapsed = manager.remove_user(len(group_users[group_size_str]))
+                elapsed = manager.remove_user(current_size)
                 print(f"[{algo}] Rekey time after removing {removed_user}: {elapsed:.2f} ms")
-
-        return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
+                rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
+        return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
     elif trigger_id == "clear-users-btn":
+        rekey_times = []
+        
         for i in range (2, len(group_users[group_size_str])):
             removed_user = group_users[group_size_str].pop()
         users.save_group_users(group_users)
 
         for algo in algorithms:
-            #start_time = time.time()
             manager = EncryptionManager(algo)
             elapsed = manager.add_user(len(group_users[group_size_str]))
-            #elapsed = (time.time() - start_time) * 1000
             print(f"[{algo}] Rekey time after removing {removed_user}:: {elapsed:.2f} ms")
+            rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
 
-        return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
+        return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
     elif trigger_id == "send-btn" and user1_message:
         # Run the test on the user input message
         enc_times = []
@@ -531,9 +539,9 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         print(enc_times)
         print(dec_times)
 
-        return user1_chat_box, user2_chat_box, "\n".join(enc_times), "\n".join(dec_times), "\n".join(overheads)
+        return user1_chat_box, user2_chat_box, dash.no_update, "\n".join(enc_times), "\n".join(dec_times), "\n".join(overheads)
 
-    return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
+    return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
 
 if __name__ == "__main__":
     app.run(debug=True)

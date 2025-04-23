@@ -124,9 +124,8 @@ class EncryptionManager:
         start_time = time.time()
         
         if self.mainAlgorithm == "TreeKEM":
-            # TreeKEM handles group updates efficiently
             engine.update_group(group_size, group_size + 1)
-            print("size: ", group_size)
+            print(group_size, "", group_size + 1)
             engine.print_tree()
 
         elif self.mainAlgorithm == "DoubleRatchet":
@@ -139,18 +138,27 @@ class EncryptionManager:
         return elapsed
 
     def remove_user(self, group_size):
-        if group_size not in self.active_groups or group_size <= 2:
+        if group_size not in self.active_groups:
+            self.initialize_group(group_size)
+            
+        if group_size <= 2:
             return 0  # Can't go below minimum group size
         
         engine = self.active_groups[group_size]
-        
+        new_size = group_size - 1
+
         start_time = time.time()
         
         if self.mainAlgorithm == "TreeKEM":
-            self.active_groups[group_size].update_group(group_size, group_size - 1)
+            #self.active_groups[group_size].update_group(group_size, group_size - 1)
+            print(group_size, "", new_size)
+            engine.update_group(group_size, new_size)
+            engine.print_tree()
+
         elif self.mainAlgorithm == "DoubleRatchet":
             engine.update_group(group_size, group_size - 1)
         
         elapsed = (time.time() - start_time) * 1000
+    
         DataLogger.log_rekey_time(self.mainAlgorithm, group_size, elapsed, "remove")
         return elapsed

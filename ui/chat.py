@@ -56,7 +56,7 @@ def create_chat_layout():
                         n_clicks=0,
                         style={
                             **button_style,
-                            "backgroundColor": "#f44336",
+                            "backgroundColor": "#e53935",
                             "color": "white",
                             ":hover": {"backgroundColor": "#e53935"},
                         },
@@ -80,6 +80,10 @@ def create_chat_layout():
             ], style={"width": "45%", "display": "inline-block", "verticalAlign": "top", "padding": "20px"}),
         ]),
 
+        html.Div([
+        html.H4("Rekey Results"),
+        html.Div(id="rekey-time-output", style={"margin-top": "10px"})
+        ]),
 
         html.Div([
         html.H4("Encryption Test Results"),
