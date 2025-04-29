@@ -1,5 +1,5 @@
 import random
-from algorithms.aes_gcm import AESGCM
+from algorithms.aes_gcm import AESGCMChat as AESGCM
 from algorithms.treekem import TreeKEM
 
 from benchmark.logger import DataLogger
@@ -14,13 +14,28 @@ class EncryptionManager:
             raise ValueError("Unsupported encryption algorithm")
 
     def run_test(self, group_size, message_size):
-        key = bytes(random.getrandbits(8) for _ in range(32))  # AES-256 key
-        plaintext = bytes(random.getrandbits(8) for _ in range(message_size))
+        sender_id = "user1"
+        receiver_id = "user2"
+        password = "shared_password"
 
-        nonce, ciphertext, tag, enc_time = self.engine.encrypt(plaintext, key)
-        _, dec_time = self.engine.decrypt(nonce, ciphertext, tag, key)
+        # Initialize session
+        self.engine.start_session(sender_id, receiver_id, password)
 
-        overhead = len(ciphertext) - len(plaintext)
+        # Generate random plaintext as a string
+        plaintext = ''.join(chr(random.randint(32, 126)) for _ in range(message_size))  # ASCII printable characters
+
+        # Encrypt and decrypt
+        encrypted_message = self.engine.encrypt(plaintext, sender_id, receiver_id)
+        decrypted_message = self.engine.decrypt(encrypted_message, receiver_id, sender_id)
+
+        overhead = len(encrypted_message["ciphertext"]) - len(plaintext)
 
         # Log results
-        DataLogger.log_result(self.engine.name, group_size, message_size, enc_time, dec_time, overhead)
+        DataLogger.log_result(
+            self.engine.name,
+            group_size,
+            message_size,
+            encrypted_message["enc_time"],
+            decrypted_message["dec_time"],
+            overhead,
+        )
