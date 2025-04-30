@@ -477,22 +477,81 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, user1_me
         users.save_group_users(group_users)
 
         for algo in algorithms:
-            start_time = time.time()
-                ##  TODO: REKEY
-            elapsed = (time.time() - start_time) * 1000
-            print(f"[{algo}] Rekey time after adding {new_user}: {elapsed:.2f} ms")
+            encryption_manager = EncryptionManager(algo)
+
+            start_time = time.perf_counter()
+
+            if algo == "AES-GCM":
+                # Simulate AES key regeneration
+                new_key = os.urandom(32)  # 256-bit key
+
+            elif algo == "DoubleRatchet":
+                from algorithms.double_ratchet import DoubleRatchet
+                dr = DoubleRatchet()
+                alice_state, bob_state = dr.initial_key_agreement()
+
+            elif algo == "TreeKEM":
+                from algorithms.treekem import TreeKEM
+                tree = TreeKEM()
+                _, _, enc_time, _ = tree.simulate_key_exchange()
+
+            elif algo == "Hybrid":
+                    from Crypto.PublicKey import RSA
+                    from Crypto.Cipher import PKCS1_OAEP
+                    from Crypto.Random import get_random_bytes
+
+                    aes_key = get_random_bytes(32)  # New AES session key
+                    group_size_int = len(group_users[group_size_str])
+                    for _ in range(group_size_int):
+                        rsa_key = RSA.generate(2048)
+                        public_key = rsa_key.publickey()
+                        cipher_rsa = PKCS1_OAEP.new(public_key)
+                        _ = cipher_rsa.encrypt(aes_key)  # Simulate encrypting the AES key
+
+            elapsed = (time.perf_counter() - start_time) * 1000  # Convert to milliseconds
+            print(f"[{algo}] Rekey after adding user took {elapsed:.2f} ms")
 
         return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
+    
     elif trigger_id == "remove-user-btn":
         if len(group_users[group_size_str]) > 2:
             removed_user = group_users[group_size_str].pop()
             users.save_group_users(group_users)
 
             for algo in algorithms:
-                start_time = time.time()
-                ##  TODO: REKEY
-                elapsed = (time.time() - start_time) * 1000
-                print(f"[{algo}] Rekey time after removing {removed_user}: {elapsed:.2f} ms")
+                encryption_manager = EncryptionManager(algo)
+
+                start_time = time.perf_counter()
+
+                if algo == "AES-GCM":
+                    # Simulate AES key regeneration
+                    new_key = os.urandom(32)  # 256-bit key
+
+                elif algo == "DoubleRatchet":
+                    from algorithms.double_ratchet import DoubleRatchet
+                    dr = DoubleRatchet()
+                    alice_state, bob_state = dr.initial_key_agreement()
+
+                elif algo == "TreeKEM":
+                    from algorithms.treekem import TreeKEM
+                    tree = TreeKEM()
+                    _, _, enc_time, _ = tree.simulate_key_exchange()
+
+                elif algo == "Hybrid":
+                    from Crypto.PublicKey import RSA
+                    from Crypto.Cipher import PKCS1_OAEP
+                    from Crypto.Random import get_random_bytes
+
+                    aes_key = get_random_bytes(32)  # New AES session key
+                    group_size_int = len(group_users[group_size_str])
+                    for _ in range(group_size_int):
+                        rsa_key = RSA.generate(2048)
+                        public_key = rsa_key.publickey()
+                        cipher_rsa = PKCS1_OAEP.new(public_key)
+                        _ = cipher_rsa.encrypt(aes_key)  # Simulate encrypting the AES key
+
+                elapsed = (time.perf_counter() - start_time) * 1000
+                print(f"[{algo}] Rekey after removing user took {elapsed:.2f} ms")
 
         return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
     elif trigger_id == "send-btn" and user1_message:
