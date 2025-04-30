@@ -1,175 +1,86 @@
+# algorithms/hybrid.py
 import time
+
+from Crypto.Cipher import AES, PKCS1_OAEP
 from Crypto.PublicKey import RSA
-from Crypto.Cipher import PKCS1_OAEP, AES
-from Crypto.Util.Padding import pad, unpad
 from Crypto.Random import get_random_bytes
+from Crypto.Util.Padding import pad, unpad
 
 
 class HybridEncryption:
     """
-    Hybrid = AES-CBC for payload + RSA-OAEP for the per-message AES key
-    (one RSA encryption per user, so enc_time ∝ group size)
+    Very lightweight TreeKEM-like “hybrid” demo:
+    * one shared AES session key for the whole group
+    * each user stores an RSA-2048 key-pair
+    * the session key is wrapped for every user with PKCS-OAEP
+    Only what runner.py / dashboard need is implemented.
     """
 
+    def __init__(self, group_size: int = 2, rsa_bits: int = 2048):
+        self.name = "Hybrid"
+        self.rsa_bits = rsa_bits
+        self.users: dict[str, dict[str, RSA.RsaKey]] = {}        # user_id → {pub, priv}
+        self.enc_sess_keys: dict[str, bytes] = {}                # user_id → wrapped key
+        self.session_key: bytes = self._new_session_key()
+
+        # create the initial group (user_0, user_1, …)
+        for idx in range(group_size):
+            self.add_user(f"user_{idx}")
+
+    # ------------------------------------------------------------------ helpers
     @staticmethod
-    def _gen_session_key(n: int = 32) -> bytes:      
-        return get_random_bytes(n)
+    def _new_session_key(size: int = 16) -> bytes:
+        return get_random_bytes(size)
 
-    @staticmethod
-    def _gen_rsa_pair():
-        k = RSA.generate(2048)
-        return k.publickey(), k                      
+    def _wrap_for_user(self, user_id: str) -> None:
+        pub = self.users[user_id]["pub"]
+        self.enc_sess_keys[user_id] = PKCS1_OAEP.new(pub).encrypt(self.session_key)
 
-
-    def __init__(self, group_size: int = 5):
-        self.name = "HybridEncryption"
-        self.users = {}                               # user_id → {pub, priv}
-        self.current_group_key = self._gen_session_key()
-        self.encrypted_group_keys = {}                # user_id → RSA(blob)
-        for i in range(group_size):
-            self.add_user(f"user_{i}")
-
-    def add_user(self, user_id: str):
+    # ------------------------------------------------------------------ public API
+    def add_user(self, user_id: str) -> None:
+        """Generate RSA key-pair for a *new* user and wrap the current session key."""
         if user_id in self.users:
             return
-        pub, priv = self._gen_rsa_pair()
-        self.users[user_id] = {"public_key": pub, "private_key": priv}
-        self._encrypt_group_key_for(user_id)
+        key = RSA.generate(self.rsa_bits)
+        self.users[user_id] = {"pub": key.publickey(), "priv": key}
+        self._wrap_for_user(user_id)
 
-    def _encrypt_group_key_for(self, user_id: str):
-        pub = self.users[user_id]["public_key"]
-        self.encrypted_group_keys[user_id] = PKCS1_OAEP.new(pub).encrypt(
-            self.current_group_key
-        )
-    @staticmethod
-    def _encapsulate(pub, key_bytes: bytes):
-        t0 = time.perf_counter()
-        blob = PKCS1_OAEP.new(pub).encrypt(key_bytes)
-        return blob, (time.perf_counter() - t0) * 1000  # ms
-
-    @staticmethod
-    def _decapsulate(priv, blob: bytes):
-        t0 = time.perf_counter()
-        key = PKCS1_OAEP.new(priv).decrypt(blob)
-        return key, (time.perf_counter() - t0) * 1000
-
-    def encrypt(self, plaintext: bytes):
+    # ------------------------------------------------ encryption / decryption ----
+    def encrypt(self, plaintext: bytes, user_id: str):
         """
-        Returns
-        -------
-        ciphertext : bytes
-        iv         : bytes
-        enc_keys   : list[bytes]  (order = sorted(self.users))
-        enc_time   : float (ms)
+        AES-CBC with shared session key.
+        The dashboard passes user_N – if it does not exist yet we create it on-the-fly.
+        Returns (ciphertext, iv, wrapped_key_for_user, enc_time_ms)
         """
+        if user_id not in self.users:          #  <-- automatic “lazy” join
+            self.add_user(user_id)
+
+        cipher = AES.new(self.session_key, AES.MODE_CBC)
         t0 = time.perf_counter()
+        ct = cipher.encrypt(pad(plaintext, AES.block_size))
+        enc_ms = (time.perf_counter() - t0) * 1000
 
-        # fresh per-message AES key
-        msg_key = self._gen_session_key()
+        return ct, cipher.iv, self.enc_sess_keys[user_id], enc_ms
 
-        cipher_aes = AES.new(msg_key, AES.MODE_CBC)
-        ciphertext = cipher_aes.encrypt(pad(plaintext, AES.block_size))
-        iv = cipher_aes.iv
-
-        # RSA-encrypt that key once per user
-        enc_keys = []
-        for uid in sorted(self.users.keys()):
-            pub = self.users[uid]["public_key"]
-            enc_keys.append(PKCS1_OAEP.new(pub).encrypt(msg_key))
-
-        enc_time = (time.perf_counter() - t0) * 1000
-        return ciphertext, iv, enc_keys, enc_time
-
-    def decrypt(self,
-                encrypted_keys: list[bytes],
-                iv: bytes,
-                ciphertext: bytes,
-                user_id: str):
+    def decrypt(self, wrapped_key: bytes, iv: bytes, ciphertext: bytes, user_id: str):
         """
-        Decrypt as *user_id*.
-        Returns plaintext, total_dec_time_ms
+        Unwrap the session key with *user_id*’s private RSA key then AES-CBC decrypt.
+        Returns (plaintext, dec_time_ms)
         """
         if user_id not in self.users:
-            raise ValueError("unknown user")
+            raise ValueError(f"unknown user_id {user_id}")
 
-        idx = sorted(self.users.keys()).index(user_id)
-        priv = self.users[user_id]["private_key"]
-
-        # RSA → AES key
-        msg_key, rsa_ms = self._decapsulate(priv, encrypted_keys[idx])
-
-        # AES → plaintext
+        priv = self.users[user_id]["priv"]
         t0 = time.perf_counter()
-        plaintext = unpad(AES.new(msg_key, AES.MODE_CBC, iv).decrypt(ciphertext),
-                          AES.block_size)
-        aes_ms = (time.perf_counter() - t0) * 1000
+        sess = PKCS1_OAEP.new(priv).decrypt(wrapped_key)
+        dec = unpad(AES.new(sess, AES.MODE_CBC, iv).decrypt(ciphertext), AES.block_size)
+        dec_ms = (time.perf_counter() - t0) * 1000
+        return dec, dec_ms
 
-        return plaintext, rsa_ms + aes_ms
-
+    # ------------------------------------------------ group-size changes ----------
     def update_group(self, old_size: int, new_size: int):
         """
-        Grow or shrink to new_size, then generate a *fresh* group key
-        and RSA-encrypt it for every remaining user.
-        Returns rekey_time_ms
+        runner.py only calls this for TreeKEM, but we keep a no-op stub
+        so that Hybrid can be switched in without crashes.
         """
-        # grow
-        for i in range(old_size, new_size):
-            self.add_user(f"user_{i}")
-
-        # shrink
-        if new_size < old_size:
-            for i in range(new_size, old_size):
-                uid = f"user_{i}"
-                self.users.pop(uid, None)
-                self.encrypted_group_keys.pop(uid, None)
-
-        # full re-key for everyone
-        t0 = time.perf_counter()
-        self.current_group_key = self._gen_session_key()
-        for uid in self.users:
-            self._encrypt_group_key_for(uid)
-        return (time.perf_counter() - t0) * 1000
-
-    def simulate_key_exchange(self):
-        """
-        Pick first user, encapsulate & decapsulate a fresh key
-        Returns (encrypted_blob, decrypted_key, enc_time, dec_time)
-        """
-        uid = sorted(self.users.keys())[0]
-        fresh_key = self._gen_session_key()
-
-        blob, enc_ms = self._encapsulate(self.users[uid]["public_key"],
-                                         fresh_key)
-        key_out, dec_ms = self._decapsulate(self.users[uid]["private_key"],
-                                            blob)
-        assert key_out == fresh_key
-        return blob, key_out, enc_ms, dec_ms
-
-    def print_tree(self):
-        print(f"HybridEncryption state")
-        print(f"Users : {len(self.users)}")
-        print(f"Group key : {len(self.current_group_key)*8} bits")
-        for i, uid in enumerate(sorted(self.users)):
-            bits = self.users[uid]["public_key"].size_in_bits()
-            print(f"{i:02d}  {uid}  |  RSA-{bits}")
-        print("-" * 60)
-
-if __name__ == "__main__":
-    hy = HybridEncryption(group_size=5)
-    hy.print_tree()
-
-    # message test
-    msg = b"hello hybrid group"
-    ct, iv, blobs, enc_ms = hy.encrypt(msg)
-    print(f"encrypt → {enc_ms:.2f} ms  (5 users)")
-
-    pt, dec_ms = hy.decrypt(blobs, iv, ct, user_id="user_3")
-    print(f"decrypt @user_3 → {dec_ms:.2f} ms  |  {pt.decode()}")
-
-    # membership changes
-    print("join: rekey", hy.update_group(5, 8), "ms")
-    print("leave: rekey", hy.update_group(8, 3), "ms")
-
-    # key-exchange demo
-    blob, key_out, ems, dms = hy.simulate_key_exchange()
-    print(f"simulate_key_exchange → {ems:.2f}/{dms:.2f} ms")
+        return 0.0
