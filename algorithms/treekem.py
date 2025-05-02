@@ -108,20 +108,25 @@ class TreeKEM:
                         
         if new_size > old_size:
             start_leaf = 2 ** (self.tree_height - 1) - 1
-            new_leaf = start_leaf + old_size
-            self.user_leaves.append(new_leaf)
+            for i in range(old_size, new_size):
+                new_leaf = start_leaf + i
+                self.user_leaves.append(new_leaf)
         elif new_size < old_size:
-            if not self.user_leaves:
-                print("[WARNING] Attempted to remove user from empty group")
-                return
         
-            if len(self.user_leaves) > 2:  # Maintain minimum group size
-                removed_leaf = self.user_leaves.pop()
-                print(f"Removed leaf index: {removed_leaf}")
-            else:
+            #if len(self.user_leaves) > 2:  # Maintain minimum group size
+                #removed_leaf = self.user_leaves.pop()
+                #print(f"Removed leaf index: {removed_leaf}")
+            #else:
+              #  print("[WARNING] Cannot reduce group below 2 users")
+             #   return
+            if new_size < 2:
                 print("[WARNING] Cannot reduce group below 2 users")
                 return
-    
+            # Remove appropriate number of users
+            num_to_remove = old_size - new_size
+            self.user_leaves = self.user_leaves[:-num_to_remove]
+            print(f"Removed {num_to_remove} users, new count: {len(self.user_leaves)}")
+
         self.rekey_tree()
 
     def expand_tree(self, new_height):
@@ -132,9 +137,14 @@ class TreeKEM:
             self.nodes.append(self.generate_keypair())
 
         self.tree_height = new_height
-        self._update_leaf_assignments()
+        #self._update_leaf_assignments()
         
-        self.user_leaves = self.user_leaves[:current_users]
+        start_leaf = 2 ** (self.tree_height - 1) - 1
+        end_leaf = 2 ** self.tree_height - 2
+        
+        # Preserve existing user count with new leaf indices
+        self.user_leaves = list(range(start_leaf, start_leaf + current_users))
+        #self.user_leaves = self.user_leaves[:current_users]
 
     def shrink_tree(self):
         """Shrink the binary tree height if too many nodes are unused."""
