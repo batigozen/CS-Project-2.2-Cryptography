@@ -475,17 +475,21 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
 
     if trigger_id == "add-user-btn":
         rekey_times = []
+        current_size = len(group_users[group_size_str])
         
-        new_user = f"User {len(group_users[group_size_str]) + 1}"
+        # Use single manager per algorithm
+        managers = {algo: EncryptionManager(algo) for algo in algorithms}
+        
+        for algo in algorithms:
+            manager = managers[algo]
+            elapsed = manager.add_user(current_size)
+            rekey_times.append(f"{algo} rekey time: {elapsed:.2f} ms")
+        
+        # Update UI state after all operations
+        new_user = f"User {current_size + 1}"
         group_users[group_size_str].append(new_user)
         users.save_group_users(group_users)
 
-        for algo in algorithms:
-            manager = EncryptionManager(algo)
-            elapsed = manager.add_user(len(group_users[group_size_str]))
-            print(f"[{algo}] Users: {len(group_users[group_size_str])}")
-            print(f"[{algo}] Rekey time after adding {new_user}: {elapsed:.2f} ms")
-            rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
         return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
     
     elif trigger_id == "remove-user-btn":
@@ -493,14 +497,16 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         
         current_size = len(group_users[group_size_str])
         if current_size > 2:
+            original_size = current_size
             removed_user = group_users[group_size_str].pop()
-            users.save_group_users(group_users)
 
             for algo in algorithms:
                 manager = EncryptionManager(algo)
-                elapsed = manager.remove_user(current_size)
+                elapsed = manager.remove_user(original_size)
                 print(f"[{algo}] Rekey time after removing {removed_user}: {elapsed:.2f} ms")
                 rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
+
+            users.save_group_users(group_users)
         return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
     elif trigger_id == "clear-users-btn":
         rekey_times = []

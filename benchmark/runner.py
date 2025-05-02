@@ -6,9 +6,12 @@ from algorithms.double_ratchet import DoubleRatchet
 from algorithms.treekem import TreeKEM
 from algorithms.hybrid import HybridEncryption
 class EncryptionManager:
+    _active_groups = {}
     def __init__(self, algorithm="AES-GCM"):
         self.mainAlgorithm = algorithm
-        self.active_groups = {}
+        if not hasattr(self.__class__, '_active_groups'):
+            self.__class__._active_groups = {}
+        #self.active_groups = {}
         if algorithm == "AES-GCM":
             self.engine_class = AESGCM
                         
@@ -107,58 +110,74 @@ class EncryptionManager:
 
     def initialize_group(self, group_size):
         """Initialize or get existing group engine"""
-        if group_size not in self.active_groups:
+        if group_size not in self._active_groups:
             if self.mainAlgorithm == "Hybrid":
-                self.active_groups[group_size] = self.engine_class(rsa_key_size=2048)
+                self._active_groups[group_size] = self.engine_class(rsa_key_size=2048)
             else:
-                self.active_groups[group_size] = self.engine_class()
-        return self.active_groups[group_size]
+                self._active_groups[group_size] = self.engine_class()
+        return self._active_groups[group_size]
                                   
-    def add_user(self, group_size):
-        if group_size not in self.active_groups:
-            self.initialize_group(group_size)
-        
-        engine = self.active_groups[group_size]
+    def add_user(self, current_size):
+        new_size = current_size + 1
+        if current_size not in self._active_groups:
+            self.initialize_group(current_size)
 
+        engine = self._active_groups[current_size]
         # Measure rekey time for the specific algorithm
         start_time = time.time()
         
         if self.mainAlgorithm == "TreeKEM":
-            engine.update_group(group_size, group_size + 1)
-            print(group_size, "", group_size + 1)
+            print(f"Current tree height before update: {engine.tree_height}")
+            engine.update_group(current_size, new_size)
+            print(f"Current tree height after update: {engine.tree_height}")
+            print(f"Node structure type: {type(engine.nodes[0])}")  # Verify node structure
             engine.print_tree()
 
         elif self.mainAlgorithm == "DoubleRatchet":
             # For Double Ratchet, we need to establish new sessions with all existing users
-            engine.update_group(group_size, group_size + 1) #todo, placeholder
+            engine.update_group(current_size, new_size)
             # Each existing user needs to establish a new session with the new user
         
+        self._active_groups[new_size] = engine
+        if current_size in self._active_groups:
+            del self._active_groups[current_size]
+
         elapsed = (time.time() - start_time) * 1000
-        DataLogger.log_rekey_time(self.mainAlgorithm, group_size, elapsed, "add")
+        DataLogger.log_rekey_time(self.mainAlgorithm, current_size, elapsed, "add")
         return elapsed
 
-    def remove_user(self, group_size):
-        if group_size not in self.active_groups:
-            self.initialize_group(group_size)
+    def remove_user(self, current_size):
+        new_size = current_size - 1
+        if new_size < 2:
+            print("[ERROR] Cannot reduce group below 2 users")
+            return 0  # Minimum group size
+        
+        if current_size not in self._active_groups:
+            print(f"[WARNING] No active group for size {current_size}")
+            return 0
+        
+        try:
+            engine = self._active_groups[current_size]
             
-        if group_size <= 2:
-            return 0  # Can't go below minimum group size
+            start_time = time.time()
         
-        engine = self.active_groups[group_size]
-        new_size = group_size - 1
+            if self.mainAlgorithm == "TreeKEM":
+                print(current_size, "", new_size)
+                engine.update_group(current_size, new_size)
+                engine.print_tree()
 
-        start_time = time.time()
-        
-        if self.mainAlgorithm == "TreeKEM":
-            #self.active_groups[group_size].update_group(group_size, group_size - 1)
-            print(group_size, "", new_size)
-            engine.update_group(group_size, new_size)
-            engine.print_tree()
+            elif self.mainAlgorithm == "DoubleRatchet":
+                print(current_size, "", new_size)
+                engine.update_group(current_size, new_size)
+            
+            self._active_groups[new_size] = engine
+            if current_size in self._active_groups:
+                del self._active_groups[current_size]
 
-        elif self.mainAlgorithm == "DoubleRatchet":
-            engine.update_group(group_size, group_size - 1)
+            elapsed = (time.time() - start_time) * 1000
         
-        elapsed = (time.time() - start_time) * 1000
-    
-        DataLogger.log_rekey_time(self.mainAlgorithm, group_size, elapsed, "remove")
+            DataLogger.log_rekey_time(self.mainAlgorithm, current_size, elapsed, "remove")
+        except Exception as e:
+            print(f"[ERROR] Failed to remove user: {str(e)}")
+            return 0
         return elapsed
