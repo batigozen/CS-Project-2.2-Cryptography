@@ -27,7 +27,7 @@ class EncryptionManager:
         else:
             raise ValueError("Unsupported encryption algorithm")
                              
-    def run_test(self, group_size, message_size):
+    def run_test(self, group_size, message_size, sender_id=0):
         engine = self.initialize_group(group_size)
         key = bytes(random.getrandbits(8) for _ in range(32))  # AES-256 key
         plaintext = bytes(random.getrandbits(8) for _ in range(message_size))
@@ -36,7 +36,10 @@ class EncryptionManager:
         total_dec_time = 0
         total_overhead = 0
 
-        for _ in range(group_size):
+        for receiver_id in range(group_size):
+            if receiver_id == sender_id:
+                continue
+
             if self.mainAlgorithm == "Hybrid":
                 hybrid = HybridEncryption(rsa_key_size=2048)
                 pbkey = hybrid.public_key
@@ -48,8 +51,8 @@ class EncryptionManager:
                 _, dec_time = engine.decrypt(key, iv, ciphertext)
                 engine.print_tree()
             elif self.mainAlgorithm == "DoubleRatchet":
-                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, key)
-                _, dec_time = engine.decrypt(nonce, ciphertext, tag, key)
+                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
+                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
             else:
                 nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, key)
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, key)
@@ -65,7 +68,7 @@ class EncryptionManager:
         # Log averaged result
         DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead)
 
-    def run_test2(self, group_size, message_size, message):
+    def run_test2(self, group_size, message_size, message, sender_id=0):
         engine = self.initialize_group(group_size)
         key = bytes(random.getrandbits(8) for _ in range(32))  # AES-256 key
 
@@ -73,7 +76,10 @@ class EncryptionManager:
         total_dec_time = 0
         total_overhead = 0
 
-        for _ in range(group_size):
+        for receiver_id in range(group_size):
+            if receiver_id == sender_id:
+                continue
+
             plaintext = message.encode()  # Convert user input message to bytes
 
             if self.mainAlgorithm == "Hybrid":
@@ -85,13 +91,15 @@ class EncryptionManager:
             elif self.mainAlgorithm == "TreeKEM":
                 ciphertext, iv, key, enc_time = engine.encrypt(plaintext)
                 _, dec_time = engine.decrypt(key, iv, ciphertext)
+            elif self.mainAlgorithm == "DoubleRatchet":
+                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
+                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
             else:
                 nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, key)
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, key)
 
             total_enc_time += enc_time
             total_dec_time += dec_time
-            #total_overhead += len(ciphertext) - len(plaintext)
             if self.mainAlgorithm == "AES-GCM" or self.mainAlgorithm == "DoubleRatchet":
                 total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext) #more accurate overhead calculations
             elif self.mainAlgorithm == "TreeKEM":
@@ -113,6 +121,10 @@ class EncryptionManager:
         if group_size not in self._active_groups:
             if self.mainAlgorithm == "Hybrid":
                 self._active_groups[group_size] = self.engine_class(rsa_key_size=2048)
+            elif self.mainAlgorithm == "DoubleRatchet":
+                self._active_groups[group_size] = self.engine_class()
+                users = list(range(group_size))
+                self._active_groups[group_size].initial_key_agreement(users)
             else:
                 self._active_groups[group_size] = self.engine_class()
         return self._active_groups[group_size]
@@ -125,19 +137,18 @@ class EncryptionManager:
         engine = self._active_groups[current_size]
         # Measure rekey time for the specific algorithm
         start_time = time.time()
-        
+        print(current_size, "", new_size)
+
+        print(f"[DEBUG] Using algorithm: {self.mainAlgorithm}")
+
         if self.mainAlgorithm == "TreeKEM":
             print(f"Current tree height before update: {engine.tree_height}")
             engine.update_group(current_size, new_size)
             print(f"Current tree height after update: {engine.tree_height}")
-            print(f"Node structure type: {type(engine.nodes[0])}")  # Verify node structure
             engine.print_tree()
-
         elif self.mainAlgorithm == "DoubleRatchet":
-            # For Double Ratchet, we need to establish new sessions with all existing users
             engine.update_group(current_size, new_size)
-            # Each existing user needs to establish a new session with the new user
-        
+
         self._active_groups[new_size] = engine
         if current_size in self._active_groups:
             del self._active_groups[current_size]
@@ -160,14 +171,12 @@ class EncryptionManager:
             engine = self._active_groups[current_size]
             
             start_time = time.time()
-        
+            print(current_size, "", new_size)
             if self.mainAlgorithm == "TreeKEM":
-                print(current_size, "", new_size)
                 engine.update_group(current_size, new_size)
                 engine.print_tree()
 
             elif self.mainAlgorithm == "DoubleRatchet":
-                print(current_size, "", new_size)
                 engine.update_group(current_size, new_size)
             
             self._active_groups[new_size] = engine

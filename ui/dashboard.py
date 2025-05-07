@@ -523,13 +523,19 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
     elif trigger_id == "send-btn" and user1_message:
         # Run the test on the user input message
+        group_size_str = str(group_size)
+        current_users = group_users[group_size_str]
+
+        sender_id = 0
+        sender_name = current_users[sender_id]
+
         enc_times = []
         dec_times = []
         overheads = []
 
         for algo in algorithms:
             encryption_manager = EncryptionManager(algo)
-            enc_time, dec_time, overhead = encryption_manager.run_test2(group_size, len(user1_message), user1_message)
+            enc_time, dec_time, overhead = encryption_manager.run_test2(group_size, len(user1_message), user1_message, sender_id=sender_id)
             print(f"[{algo}] Enc time: {enc_time:.2f} ms, Dec time: {dec_time:.2f} ms, Overhead: {overhead:.2f} bytes")
             enc_times.append(f"{algo} - Avg Encryption Time: {enc_time:.2f} ms")
             dec_times.append(f"{algo} - Avg Decryption Time: {dec_time:.2f} ms")
@@ -538,9 +544,9 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         group_messages[group_size].append(f"User 1 (Group {group_size}): {user1_message}")
         group_messages[group_size].append(f"User 2 (Group {group_size}): {user1_message}")
 
-        user1_chat_box = [html.Div(msg) for msg in group_messages[group_size] if "User 1" in msg]
-        user2_chat_box = [html.Div(msg) for msg in group_messages[group_size] if "User 1" in msg]
-        
+        user1_chat_box = [html.Div(msg) for msg in group_messages[group_size] if sender_name in msg]
+        user2_chat_box = [html.Div(msg) for msg in group_messages[group_size] if sender_name in msg]
+
         print(enc_times)
         print(dec_times)
 
