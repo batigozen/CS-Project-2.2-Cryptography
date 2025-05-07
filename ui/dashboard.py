@@ -503,7 +503,6 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
             for algo in algorithms:
                 manager = EncryptionManager(algo)
                 elapsed = manager.remove_user(original_size)
-                print(f"[{algo}] Rekey time after removing {removed_user}: {elapsed:.2f} ms")
                 rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
 
             users.save_group_users(group_users)
@@ -518,7 +517,7 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         for algo in algorithms:
             manager = EncryptionManager(algo)
             elapsed = manager.add_user(len(group_users[group_size_str]))
-            print(f"[{algo}] Rekey time after removing {removed_user}:: {elapsed:.2f} ms")
+            print(f"[{algo}] Reakey time after removing {removed_user}:: {elapsed:.2f} ms")
             rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
 
         return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update

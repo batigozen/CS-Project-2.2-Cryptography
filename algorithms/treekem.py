@@ -11,6 +11,7 @@ class TreeKEM:
         self.tree_height = tree_height
         self.nodes = []
         self.user_leaves = []
+        self.group_size = 0
         self._initialize_tree(tree_height)
 
     def _initialize_tree(self, height):
@@ -21,9 +22,8 @@ class TreeKEM:
 
     def _update_leaf_assignments(self):
         """Recalculate leaf assignments based on current tree height"""
-        start_leaf = 2 ** (self.tree_height - 1) - 1
-        end_leaf = 2 ** self.tree_height - 2
-        self.user_leaves = list(range(start_leaf, end_leaf + 1))[:len(self.user_leaves)]
+        start_leaf = 2 ** (self.tree_height - 1) - 1        
+        self.user_leaves = list(range(start_leaf, start_leaf + self.group_size))
 
     def generate_keypair(self):
         key = RSA.generate(1024)
@@ -97,73 +97,59 @@ class TreeKEM:
     
     def update_group(self, old_size, new_size):
         print(f"Old: {old_size}, New: {new_size} [Current Height: {self.tree_height}]")
-        
+        self.group_size = new_size
         required_height = 1
         while (2 ** (required_height - 1)) < new_size:
             required_height += 1
+        print(f"Required height: {required_height}")
 
         if required_height > self.tree_height:
             print(f"Expanding tree from {self.tree_height} to {required_height}")
             self.expand_tree(required_height)
-                        
+        elif required_height < self.tree_height:
+            print(f"Shrinking tree from {self.tree_height} to {required_height}")
+            self.shrink_tree(required_height)
+         
         if new_size > old_size:
             start_leaf = 2 ** (self.tree_height - 1) - 1
             for i in range(old_size, new_size):
                 new_leaf = start_leaf + i
                 self.user_leaves.append(new_leaf)
         elif new_size < old_size:
-        
-            #if len(self.user_leaves) > 2:  # Maintain minimum group size
-                #removed_leaf = self.user_leaves.pop()
-                #print(f"Removed leaf index: {removed_leaf}")
-            #else:
-              #  print("[WARNING] Cannot reduce group below 2 users")
-             #   return
             if new_size < 2:
                 print("[WARNING] Cannot reduce group below 2 users")
                 return
             # Remove appropriate number of users
             num_to_remove = old_size - new_size
             self.user_leaves = self.user_leaves[:-num_to_remove]
-            print(f"Removed {num_to_remove} users, new count: {len(self.user_leaves)}")
-
         self.rekey_tree()
 
     def expand_tree(self, new_height):
         """Expand the binary tree to a new height by adding new nodes."""
-        current_users = len(self.user_leaves)
+        current_users = self.group_size
         total_nodes_needed = 2 ** new_height - 1
         while len(self.nodes) < total_nodes_needed:
             self.nodes.append(self.generate_keypair())
 
         self.tree_height = new_height
-        #self._update_leaf_assignments()
         
-        start_leaf = 2 ** (self.tree_height - 1) - 1
-        end_leaf = 2 ** self.tree_height - 2
-        
-        # Preserve existing user count with new leaf indices
+        start_leaf = 2 ** (self.tree_height - 1) - 1        
         self.user_leaves = list(range(start_leaf, start_leaf + current_users))
-        #self.user_leaves = self.user_leaves[:current_users]
 
-    def shrink_tree(self):
+    def shrink_tree(self, required_height):
         """Shrink the binary tree height if too many nodes are unused."""
         if not self.user_leaves or len(self.user_leaves) <= 2:
             print("[WARNING] Cannot shrink below minimum group size")
             return
-        
-        required_height = 1
-        while (2 ** (required_height - 1)) < len(self.user_leaves):
-            required_height += 1
 
         if required_height < self.tree_height:
             print(f"[DEBUG] Shrinking tree from height {self.tree_height} to {required_height}")
             new_node_count = 2 ** required_height - 1
             self.nodes = self.nodes[:new_node_count]
             self.tree_height = required_height
-            self.group_size = 2 ** (self.tree_height - 1)
 
-            #self.nodes[0] = self.generate_keypair()
+            start_leaf = 2 ** (self.tree_height - 1) - 1
+            self.user_leaves = list(range(start_leaf, start_leaf + self.group_size))
 
     def rekey_tree(self, affected_leaf=None):
         if not self.user_leaves:
@@ -179,7 +165,6 @@ class TreeKEM:
             if node_index >= len(self.nodes):
                 self.expand_tree((node_index + 1).bit_length() + 1)
             
-            # Correctly handle the dictionary return value
             self.nodes[node_index] = self.generate_keypair()
             updated_nodes.add(node_index)
 
@@ -192,9 +177,9 @@ class TreeKEM:
             path.append(index)
             if index == 0:
                 break
-            index = (index - 1) // 2  # Move to parent
+            index = (index - 1) // 2  
 
-        return path  # From leaf to root
+        return path  
     
     def print_tree(self):
         level = 0
@@ -202,10 +187,9 @@ class TreeKEM:
         next_level_count = 1
 
         for idx, node in enumerate(self.nodes):
-            # Handle both tuple and dict formats for backward compatibility
             if isinstance(node, dict):
                 pubkey = node['public_key']
-            else:  # Handle legacy tuple format
+            else: 
                 pubkey = node[0]
                 
             print(f"Node {idx}: Public Key (n bits) = {pubkey.n.bit_length()}", end=" | ")
