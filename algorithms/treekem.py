@@ -97,7 +97,9 @@ class TreeKEM:
     
     def update_group(self, old_size, new_size):
         print(f"Old: {old_size}, New: {new_size} [Current Height: {self.tree_height}]")
-        
+        for i in range(0,new_size):
+            self.user_leaves.append(i)
+        print(f"Leaves left1 {self.user_leaves}")
         required_height = 1
         while (2 ** (required_height - 1)) < new_size:
             required_height += 1
@@ -110,6 +112,7 @@ class TreeKEM:
             start_leaf = 2 ** (self.tree_height - 1) - 1
             new_leaf = start_leaf + old_size
             self.user_leaves.append(new_leaf)
+            print(f"Leaves left2 {self.user_leaves}")
         elif new_size < old_size:
             if not self.user_leaves:
                 print("[WARNING] Attempted to remove user from empty group")
@@ -118,6 +121,7 @@ class TreeKEM:
             if len(self.user_leaves) > 2:  # Maintain minimum group size
                 removed_leaf = self.user_leaves.pop()
                 print(f"Removed leaf index: {removed_leaf}")
+                print(f"Leaves left3 {self.user_leaves}")
             else:
                 print("[WARNING] Cannot reduce group below 2 users")
                 return
