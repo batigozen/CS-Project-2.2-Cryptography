@@ -304,7 +304,7 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
     elif triggered_id == "simulate-btn":
         for algo in algorithms:
             enc_manager = EncryptionManager(algo)
-            enc_manager.run_test(group_size, message_size)
+            enc_manager.run_test(group_size, message_size, 1)
 
     df = DataLogger.load_data()
     if df.empty:
