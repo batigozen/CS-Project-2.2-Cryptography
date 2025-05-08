@@ -41,7 +41,7 @@ class EncryptionManager:
                 continue
 
             if self.mainAlgorithm == "Hybrid":
-                hybrid = HybridEncryption(rsa_key_size=2048)
+                hybrid = HybridEncryption("ok")
                 pbkey = hybrid.public_key
                 pvkey = hybrid.private_key
                 key, ciphertext, tag, nonce, enc_time = engine.encrypt(plaintext, pbkey)
@@ -83,7 +83,7 @@ class EncryptionManager:
             plaintext = message.encode()  # Convert user input message to bytes
 
             if self.mainAlgorithm == "Hybrid":
-                hybrid = HybridEncryption(rsa_key_size=2048)
+                hybrid = HybridEncryption("ok")
                 pbkey = hybrid.public_key
                 pvkey = hybrid.private_key
                 key, ciphertext, tag, nonce, enc_time = engine.encrypt(plaintext, pbkey)
@@ -120,7 +120,7 @@ class EncryptionManager:
         """Initialize or get existing group engine"""
         if group_size not in self._active_groups:
             if self.mainAlgorithm == "Hybrid":
-                self._active_groups[group_size] = self.engine_class(rsa_key_size=2048)
+                self._active_groups[group_size] = self.engine_class("ok")
             elif self.mainAlgorithm == "DoubleRatchet":
                 self._active_groups[group_size] = self.engine_class()
                 users = list(range(group_size))
@@ -147,6 +147,8 @@ class EncryptionManager:
             print(f"Current tree height after update: {engine.tree_height}")
             engine.print_tree()
         elif self.mainAlgorithm == "DoubleRatchet":
+            engine.update_group(current_size, new_size)
+        else:
             engine.update_group(current_size, new_size)
 
         self._active_groups[new_size] = engine
@@ -177,6 +179,8 @@ class EncryptionManager:
                 engine.print_tree()
 
             elif self.mainAlgorithm == "DoubleRatchet":
+                engine.update_group(current_size, new_size)
+            else:
                 engine.update_group(current_size, new_size)
             
             self._active_groups[new_size] = engine
