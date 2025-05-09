@@ -1,0 +1,78 @@
+import random
+from algorithms.aes_gcm import AESGCM
+from benchmark.logger import DataLogger
+from algorithms.double_ratchet import DoubleRatchet
+from algorithms.treekem import TreeKEM
+from algorithms.hybrid import HybridEncryption
+class EncryptionManager:
+    def __init__(self, algorithm="AES-GCM"):
+        self.mainAlgorithm = algorithm
+        self._active_groups = {}
+
+        if algorithm == "AES-GCM":
+            self.engine_class = AESGCM
+                        
+        elif algorithm == "DoubleRatchet":
+            self.engine_class = DoubleRatchet
+            
+        elif algorithm == "TreeKEM":
+            self.engine_class = TreeKEM
+            
+        elif algorithm == "Hybrid":
+            self.engine_class = HybridEncryption
+            
+        else:
+            raise ValueError("Unsupported encryption algorithm")
+                             
+    def run_test(self, group_size, message_size):
+        engine = self.initialize_group(group_size)
+        key = bytes(random.getrandbits(8) for _ in range(32))  
+        plaintext = bytes(random.getrandbits(8) for _ in range(message_size))
+        sender_id = 0
+        total_enc_time = 0
+        total_dec_time = 0
+        total_overhead = 0
+        print(f"o {self.mainAlgorithm}, {self.engine_class}, {group_size}, {sender_id}")
+
+        for receiver_id in range(1,group_size):
+            if self.mainAlgorithm == "Hybrid":
+                ciphertext, iv, enc_keys, enc_time = engine.encrypt(plaintext)
+                _, dec_time = engine.decrypt(enc_keys, iv, ciphertext, receiver_id)
+                total_overhead += len(ciphertext) + len(iv) + sum(len(k) for k in enc_keys.values()) - len(plaintext)
+            elif self.mainAlgorithm == "TreeKEM":
+                ciphertext, iv, key, enc_time = engine.encrypt(plaintext)
+                _, dec_time = engine.decrypt(key, iv, ciphertext)
+                total_overhead += len(ciphertext) + len(iv) - len(plaintext)
+            elif self.mainAlgorithm == "DoubleRatchet":
+                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
+                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
+                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext) 
+            else:
+                password = "shared_password"
+                self.engine_class.start_session(sender_id, receiver_id, password)
+                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
+                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
+                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
+
+            total_enc_time += enc_time
+            total_dec_time += dec_time
+
+        avg_enc_time = total_enc_time / group_size
+        avg_dec_time = total_dec_time / group_size
+        avg_overhead = total_overhead / group_size
+
+        DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead)
+
+    def initialize_group(self, group_size):
+        """Initialize or get existing group engine"""
+        if group_size not in self._active_groups:
+            if self.mainAlgorithm == "Hybrid":
+                self._active_groups[group_size] = self.engine_class(group_size)
+            elif self.mainAlgorithm == "DoubleRatchet":
+                self._active_groups[group_size] = self.engine_class()
+                users = list(range(group_size))
+                self._active_groups[group_size].initial_key_agreement(users)
+            else:
+                self._active_groups[group_size] = self.engine_class()
+        return self._active_groups[group_size]
+ 

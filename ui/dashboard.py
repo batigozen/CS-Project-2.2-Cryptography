@@ -6,7 +6,8 @@ from dash.dependencies import Input, Output, State
 import os
 import pandas as pd
 from benchmark.logger import DataLogger
-from benchmark.runner import EncryptionManager
+from benchmark.simulationRunner import EncryptionManager
+from benchmark.rekeyRunner import RekeyManager
 from simulation import users
 from ui import chat
 from ui.chat import create_chat_layout
@@ -304,7 +305,7 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
     elif triggered_id == "simulate-btn":
         for algo in algorithms:
             enc_manager = EncryptionManager(algo)
-            enc_manager.run_test(group_size, message_size, 1)
+            enc_manager.run_test(group_size, message_size)
 
     df = DataLogger.load_data()
     if df.empty:
@@ -478,7 +479,7 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         current_size = len(group_users[group_size_str])
         
         # Use single manager per algorithm
-        managers = {algo: EncryptionManager(algo) for algo in algorithms}
+        managers = {algo: RekeyManager(algo) for algo in algorithms}
         
         for algo in algorithms:
             manager = managers[algo]
@@ -501,7 +502,7 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
             removed_user = group_users[group_size_str].pop()
 
             for algo in algorithms:
-                manager = EncryptionManager(algo)
+                manager = RekeyManager(algo)
                 elapsed = manager.remove_user(original_size)
                 rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
 
@@ -515,9 +516,9 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         users.save_group_users(group_users)
 
         for algo in algorithms:
-            manager = EncryptionManager(algo)
+            manager = RekeyManager(algo)
             elapsed = manager.add_user(len(group_users[group_size_str]))
-            print(f"[{algo}] Reakey time after removing {removed_user}:: {elapsed:.2f} ms")
+            print(f"[{algo}] Rekey time after removing {removed_user}:: {elapsed:.2f} ms")
             rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
 
         return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
@@ -534,8 +535,8 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         overheads = []
 
         for algo in algorithms:
-            encryption_manager = EncryptionManager(algo)
-            enc_time, dec_time, overhead = encryption_manager.run_test2(group_size, len(user1_message), user1_message, sender_id=sender_id)
+            encryption_manager = RekeyManager(algo)
+            enc_time, dec_time, overhead = encryption_manager.run_test2(group_size, len(user1_message), user1_message)
             print(f"[{algo}] Enc time: {enc_time:.2f} ms, Dec time: {dec_time:.2f} ms, Overhead: {overhead:.2f} bytes")
             enc_times.append(f"{algo} - Avg Encryption Time: {enc_time:.2f} ms")
             dec_times.append(f"{algo} - Avg Decryption Time: {dec_time:.2f} ms")

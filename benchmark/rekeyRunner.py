@@ -5,13 +5,11 @@ from benchmark.logger import DataLogger
 from algorithms.double_ratchet import DoubleRatchet
 from algorithms.treekem import TreeKEM
 from algorithms.hybrid import HybridEncryption
-class EncryptionManager:
+class RekeyManager:
     _active_groups = {}
     def __init__(self, algorithm="AES-GCM"):
         self.mainAlgorithm = algorithm
-        if not hasattr(self.__class__, '_active_groups'):
-            self.__class__._active_groups = {}
-        #self.active_groups = {}
+
         if algorithm == "AES-GCM":
             self.engine_class = AESGCM
                         
@@ -27,93 +25,42 @@ class EncryptionManager:
         else:
             raise ValueError("Unsupported encryption algorithm")
                              
-    def run_test(self, group_size, message_size, sender_id=0):
+    def run_test2(self, group_size, message_size, message):
         engine = self.initialize_group(group_size)
         key = bytes(random.getrandbits(8) for _ in range(32))  # AES-256 key
-        plaintext = bytes(random.getrandbits(8) for _ in range(message_size))
-
-        total_enc_time = 0
-        total_dec_time = 0
-        total_overhead = 0
-        print(f"o {self.mainAlgorithm}, {self.engine_class}, {group_size}")
-
-        for receiver_id in range(group_size):
-            if receiver_id == sender_id:
-                continue
-            if self.mainAlgorithm == "Hybrid":
-                hybrid = HybridEncryption("ok")
-                pbkey = hybrid.public_key
-                pvkey = hybrid.private_key
-                key, ciphertext, tag, nonce, enc_time = engine.encrypt(plaintext, pbkey)
-                _, dec_time = engine.decrypt(key, ciphertext, tag, nonce, pvkey)
-            elif self.mainAlgorithm == "TreeKEM":
-                ciphertext, iv, key, enc_time = engine.encrypt(plaintext)
-                _, dec_time = engine.decrypt(key, iv, ciphertext)
-                engine.print_tree()
-            elif self.mainAlgorithm == "DoubleRatchet":
-                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
-                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
-            else:
-                password = "shared_password"
-                self.engine_class.start_session(sender_id, receiver_id, password)
-                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
-                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
-
-            total_enc_time += enc_time
-            total_dec_time += dec_time
-            total_overhead += len(ciphertext) - len(plaintext)
-
-        avg_enc_time = total_enc_time / group_size
-        avg_dec_time = total_dec_time / group_size
-        avg_overhead = total_overhead / group_size
-
-        # Log averaged result
-        DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead)
-
-    def run_test2(self, group_size, message_size, message, sender_id=0):
-        engine = self.initialize_group(group_size)
-        key = bytes(random.getrandbits(8) for _ in range(32))  # AES-256 key
-
+        sender_id = 0
         total_enc_time = 0
         total_dec_time = 0
         total_overhead = 0
 
-        for receiver_id in range(group_size):
-            if receiver_id == sender_id:
-                continue
+        for receiver_id in range(1,group_size):
 
-            plaintext = message.encode()  # Convert user input message to bytes
+            plaintext = message.encode()  
 
             if self.mainAlgorithm == "Hybrid":
-                hybrid = HybridEncryption("ok")
-                pbkey = hybrid.public_key
-                pvkey = hybrid.private_key
-                key, ciphertext, tag, nonce, enc_time = engine.encrypt(plaintext, pbkey)
-                _, dec_time = engine.decrypt(key, ciphertext, tag, nonce, pvkey)
+                ciphertext, iv, enc_keys, enc_time = engine.encrypt(plaintext)
+                _, dec_time = engine.decrypt(enc_keys, iv, ciphertext, receiver_id)
+                total_overhead += len(ciphertext) + len(iv) + sum(len(k) for k in enc_keys.values()) - len(plaintext)
             elif self.mainAlgorithm == "TreeKEM":
                 ciphertext, iv, key, enc_time = engine.encrypt(plaintext)
                 _, dec_time = engine.decrypt(key, iv, ciphertext)
+                total_overhead += len(ciphertext) + len(iv) - len(plaintext)
             elif self.mainAlgorithm == "DoubleRatchet":
                 nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
+                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext) 
             else:
                 nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, key)
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, key)
+                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
 
             total_enc_time += enc_time
             total_dec_time += dec_time
-            if self.mainAlgorithm == "AES-GCM" or self.mainAlgorithm == "DoubleRatchet":
-                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext) #more accurate overhead calculations
-            elif self.mainAlgorithm == "TreeKEM":
-                total_overhead += len(ciphertext) + len(iv) - len(plaintext)
-            elif self.mainAlgorithm == "Hybrid":
-                total_overhead += len(ciphertext) + len(tag) + len(nonce) + len(key) - len(plaintext)
-
+           
         avg_enc_time = total_enc_time / group_size
         avg_dec_time = total_dec_time / group_size
         avg_overhead = total_overhead / group_size
 
-        # Log the results using the DataLogger
         DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead)
 
         return avg_enc_time, avg_dec_time, avg_overhead
@@ -122,7 +69,7 @@ class EncryptionManager:
         """Initialize or get existing group engine"""
         if group_size not in self._active_groups:
             if self.mainAlgorithm == "Hybrid":
-                self._active_groups[group_size] = self.engine_class("ok")
+                self._active_groups[group_size] = self.engine_class(group_size)
             elif self.mainAlgorithm == "DoubleRatchet":
                 self._active_groups[group_size] = self.engine_class()
                 users = list(range(group_size))
