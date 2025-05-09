@@ -28,6 +28,7 @@ class EncryptionManager:
         engine = self.initialize_group(group_size)
         key = bytes(random.getrandbits(8) for _ in range(32))  
         plaintext = bytes(random.getrandbits(8) for _ in range(message_size))
+        password = "shared_password"
         sender_id = 0
         total_enc_time = 0
         total_dec_time = 0
@@ -48,10 +49,9 @@ class EncryptionManager:
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
                 total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext) 
             else:
-                password = "shared_password"
                 self.engine_class.start_session(sender_id, receiver_id, password)
                 nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
-                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
+                _, dec_time = engine.decrypt(ciphertext, receiver_id, sender_id)
                 total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
 
             total_enc_time += enc_time
