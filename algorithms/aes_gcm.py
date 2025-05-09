@@ -21,7 +21,7 @@ class AESGCM:
         self.sessions[(sender_id, receiver_id)] = key
         self.sessions[(receiver_id, sender_id)] = key  # Symmetric session
 
-    def encrypt(self, plaintext: str, sender_id: str, receiver_id: str):
+    def encrypt(self, plaintext: bytes, sender_id: str, receiver_id: str):
         """
         Encrypt a plaintext message using AES-GCM.
         """
@@ -31,12 +31,12 @@ class AESGCM:
 
         cipher = AES.new(key, AES.MODE_GCM)
         start_time = time.perf_counter()
-        ciphertext, auth_tag = cipher.encrypt_and_digest(plaintext.encode())
+        ciphertext, auth_tag = cipher.encrypt_and_digest(plaintext)
         enc_time = (time.perf_counter() - start_time) * 1000  # Convert to ms
 
         return  cipher.nonce, ciphertext, auth_tag, enc_time
 
-    def decrypt(self, encrypted_message: dict, receiver_id: str, sender_id: str):
+    def decrypt(self, nonce:bytes, ciphertext:bytes, tag:bytes, receiver_id: str, sender_id: str):
         """
         Decrypt a ciphertext message using AES-GCM.
         """
@@ -44,11 +44,9 @@ class AESGCM:
         if not key:
             raise ValueError("Session not initialized between users.")
 
-        cipher = AES.new(key, AES.MODE_GCM, nonce=encrypted_message["nonce"])
+        cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)
         start_time = time.perf_counter()
-        plaintext = cipher.decrypt_and_verify(
-            encrypted_message["ciphertext"], encrypted_message["auth_tag"]
-        )
+        plaintext = cipher.decrypt_and_verify(ciphertext, tag)
         dec_time = (time.perf_counter() - start_time) * 1000  # Convert to ms
 
-        return plaintext.decode(), dec_time 
+        return plaintext, dec_time 
