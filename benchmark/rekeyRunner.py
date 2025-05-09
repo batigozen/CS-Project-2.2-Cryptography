@@ -50,8 +50,10 @@ class RekeyManager:
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
                 total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext) 
             else:
-                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, key)
-                _, dec_time = engine.decrypt(nonce, ciphertext, tag, key)
+                password = "shared_password"
+                engine.start_session(sender_id, receiver_id, password)
+                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
+                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
                 total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
 
             total_enc_time += enc_time

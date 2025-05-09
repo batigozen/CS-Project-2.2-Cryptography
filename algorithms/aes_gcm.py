@@ -50,3 +50,7 @@ class AESGCM:
         dec_time = (time.perf_counter() - start_time) * 1000  # Convert to ms
 
         return plaintext, dec_time 
+    
+    def update_group(self, old_size, new_size):
+        users = list(range(new_size))
+        self.start_session(users)

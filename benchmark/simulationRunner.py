@@ -27,8 +27,8 @@ class EncryptionManager:
     def run_test(self, group_size, message_size):
         engine = self.initialize_group(group_size)
         key = bytes(random.getrandbits(8) for _ in range(32))  
-        password = "shared_password"
         sender_id = 0
+        password = "shared_password"
         plaintext = bytes(random.getrandbits(8) for _ in range(message_size))
         total_enc_time = 0
         total_dec_time = 0
