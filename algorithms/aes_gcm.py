@@ -1,3 +1,4 @@
+import random
 from Crypto.Cipher import AES
 import hashlib
 import time
@@ -6,6 +7,9 @@ class AESGCM:
     def __init__(self):
         self.name = "AES-GCM"  # Add this attribute
         self.sessions = {}  # Stores encryption sessions for user pairs
+        self.group_members = set()
+        self.group_password = None
+        self.rekey_times = []
 
     def derive_key(self, password: str) -> bytes:
         """
@@ -51,6 +55,18 @@ class AESGCM:
 
         return plaintext, dec_time 
     
-    def update_group(self, old_size, new_size):
-        users = list(range(new_size))
-        self.start_session(users)
+    def _reinitialize_sessions(self):        
+        self.group_password = f"group_pwd_{random.randint(1000,9999)}"
+        
+        self.sessions.clear()
+        for sender in self.group_members:
+            for receiver in self.group_members:
+                if sender != receiver:
+                    key = self.derive_key(self.group_password)
+                    self.sessions[(sender, receiver)] = key
+                    self.sessions[(receiver, sender)] = key
+                            
+    def update_group(self, old_size: int, new_size: int):
+        """Handle group changes with proper timing"""
+        self.group_members = set(range(new_size))
+        self._reinitialize_sessions()

@@ -77,7 +77,9 @@ class RekeyManager:
                 users = list(range(group_size))
                 self._active_groups[group_size].initial_key_agreement(users)
             else:
-                self._active_groups[group_size] = self.engine_class()
+                engine = self.engine_class()
+                engine.update_group(0, group_size)
+                self._active_groups[group_size] = engine
         return self._active_groups[group_size]
                                   
     def add_user(self, current_size):
@@ -96,7 +98,7 @@ class RekeyManager:
             print(f"Current tree height before update: {engine.tree_height}")
             engine.update_group(current_size, new_size)
             print(f"Current tree height after update: {engine.tree_height}")
-            engine.print_tree()
+            #engine.print_tree()
         elif self.mainAlgorithm == "DoubleRatchet":
             engine.update_group(current_size, new_size)
         else:
