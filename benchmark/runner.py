@@ -35,11 +35,11 @@ class EncryptionManager:
         total_enc_time = 0
         total_dec_time = 0
         total_overhead = 0
+        print(f"o {self.mainAlgorithm}, {self.engine_class}, {group_size}")
 
         for receiver_id in range(group_size):
             if receiver_id == sender_id:
                 continue
-
             if self.mainAlgorithm == "Hybrid":
                 hybrid = HybridEncryption("ok")
                 pbkey = hybrid.public_key
