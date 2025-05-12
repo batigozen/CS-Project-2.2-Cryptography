@@ -31,21 +31,31 @@ class HybridEncryption:
         self.enc_keys[uid] = cipher.encrypt(self.session_key)
 
     def encrypt(self, plaintext: bytes, recipient_pub=None):
-        if recipient_pub is None:
-            start = time.perf_counter()
-            aes = AES.new(self.session_key, AES.MODE_CBC)
-            ct = aes.encrypt(pad(plaintext, AES.block_size))
-            enc_t = (time.perf_counter() - start) * 1000
-            return ct, aes.iv, self.enc_keys.copy(), enc_t
+      if recipient_pub is None:
+        start = time.perf_counter()
+        aes = AES.new(self.session_key, AES.MODE_CBC)
+        ct = aes.encrypt(pad(plaintext, AES.block_size))
+        enc_t = (time.perf_counter() - start) * 1000
+        return ct, aes.iv, self.enc_keys.copy(), enc_t
+      else:
+        if not hasattr(self, "_session_keys_cache"):
+            self._session_keys_cache = {}
+        
+        key_id = recipient_pub.export_key()
+        if key_id in self._session_keys_cache:
+            sk = self._session_keys_cache[key_id]
         else:
             sk = self._gen_session()
-            cipher_rsa = PKCS1_OAEP.new(recipient_pub)
-            enc_sk = cipher_rsa.encrypt(sk)
-            aes = AES.new(sk, AES.MODE_GCM)
-            start = time.perf_counter()
-            ct, tag = aes.encrypt_and_digest(plaintext)
-            enc_t = (time.perf_counter() - start) * 1000
-            return enc_sk, ct, tag, aes.nonce, enc_t
+            self._session_keys_cache[key_id] = sk
+
+        cipher_rsa = PKCS1_OAEP.new(recipient_pub)
+        enc_sk = cipher_rsa.encrypt(sk)
+        aes = AES.new(sk, AES.MODE_GCM)
+        start = time.perf_counter()
+        ct, tag = aes.encrypt_and_digest(plaintext)
+        enc_t = (time.perf_counter() - start) * 1000
+        return enc_sk, ct, tag, aes.nonce, enc_t
+
 
     def decrypt(self, *args):
         if isinstance(args[3], str) or isinstance(args[3], int):

@@ -57,9 +57,9 @@ class EncryptionManager:
             total_enc_time += enc_time
             total_dec_time += dec_time
 
-        avg_enc_time = total_enc_time / group_size
-        avg_dec_time = total_dec_time / group_size
-        avg_overhead = total_overhead / group_size
+        avg_enc_time = total_enc_time 
+        avg_dec_time = total_dec_time 
+        avg_overhead = total_overhead 
 
         DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead)
 
