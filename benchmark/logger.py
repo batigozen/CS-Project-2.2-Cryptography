@@ -3,6 +3,7 @@ import csv
 import psutil
 import pandas as pd
 
+
 LOG_FILE = "results/encryption_results.csv"
 
 class DataLogger:
@@ -15,17 +16,16 @@ class DataLogger:
                 writer = csv.writer(file)
                 writer.writerow(["Algorithm", "Group Size", "Message Size", 
                                  "Encryption Time (ms)", "Decryption Time (ms)", 
-                                 "CPU Usage (%)", "Memory Usage (%)", "Message Overhead (bytes)"])
+                                 "CPU Usage (%)", "Memory Usage (%)", "Message Overhead (bytes)", "Total Time (s)"])
 
     @staticmethod
-    def log_result(algorithm, group_size, message_size, enc_time, dec_time, overhead):
-        cpu_usage = psutil.cpu_percent(interval=0.5)  # or 1.0 for a full second
-        memory_usage = psutil.virtual_memory().percent
-
+    def log_result(algorithm, group_size, message_size, enc_time, dec_time,cpu_usage, memory_usage, overhead, total_time):
+       # cpu_usage = psutil.cpu_percent(interval=0.5)  # or 1.0 for a full second
+       # memory_usage = psutil.virtual_memory().percent
         with open(LOG_FILE, mode='a', newline='') as file:
             writer = csv.writer(file)
             writer.writerow([algorithm, group_size, message_size, enc_time, dec_time, 
-                             cpu_usage, memory_usage, overhead])
+                             cpu_usage, memory_usage, overhead, total_time])
 
     @staticmethod
     def log_rekey_time(algorithm, group_size, time_ms, operation_type):

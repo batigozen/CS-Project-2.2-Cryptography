@@ -234,6 +234,11 @@ def create_visualizer_layout():
                         type="circle",
                         children=[dcc.Graph(id="memory-usage-graph")],
                     ),
+                    dcc.Loading(
+                        id="loading-total-time",
+                        type="circle",
+                        children=[dcc.Graph(id="total-time-graph")],
+                    ),
                 ],
             ),
         ],
@@ -278,6 +283,7 @@ app.layout = html.Div(
      Output("decryption-time-graph", "figure"),
      Output("cpu-usage-graph", "figure"),
      Output("memory-usage-graph", "figure")],
+     Output("total-time-graph", "figure"),
     [Input("simulate-btn", "n_clicks"),
     Input("clear-btn", "n_clicks"),
     Input("xaxis-radio", "value"),
@@ -289,7 +295,7 @@ app.layout = html.Div(
 def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, algorithms, group_size, message_size):
     ctx = callback_context
     if not ctx.triggered:
-        return {}, {}, {}, {}
+        return {}, {}, {}, {}, {}
 
     triggered_id = ctx.triggered[0]["prop_id"].split(".")[0]
 
@@ -300,7 +306,7 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
                 header = lines[0]
             with open(DataLogger.LOG_FILE, 'w') as file:
                 file.write(header)
-        return {}, {}, {}, {}
+        return {}, {}, {}, {},{}
 
     elif triggered_id == "simulate-btn":
         for algo in algorithms:
@@ -309,7 +315,7 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
 
     df = DataLogger.load_data()
     if df.empty:
-         return {}, {}, {}, {}
+         return {}, {}, {}, {}, {}, {}, {}
     
 
     if triggered_id == "average-btn":
@@ -341,7 +347,10 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
                         int(row["Message Size"]),  # You can use the 'Message Size' column or calculate an average
                         row["Encryption Time (ms)"],
                         row["Decryption Time (ms)"],
-                        row["Message Overhead (bytes)"]
+                        row["CPU Usage (%)"],
+                        row["Memory Usage (%)"],
+                        row["Message Overhead (bytes)"],
+                        row["Total Time (ms)"]
                     )
         df =  averaged_df.copy()  # Use the averaged DataFrame for plotting
         
@@ -352,6 +361,7 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
     dec_time_data = []
     cpu_usage_data = []
     memory_usage_data = []
+    total_time_data = []
 
     for algo in algorithms:
         algo_df = df[df["Algorithm"] == algo]
@@ -373,6 +383,16 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
 
         memory_usage_data.append(
             {"x": algo_df[x_col], "y": algo_df["Memory Usage (%)"], "type": "scatter", "mode": "lines+markers", "name": f"{algo} - Memory Usage"}
+        )
+
+        total_time_data.append(
+            {
+                "x": algo_df[x_col],
+                "y": algo_df["Total Time (ms)"],
+                "type": "scatter",
+                "mode": "lines+markers",
+                "name": f"{algo} - Total Time"
+            }
         )
 
 
@@ -443,8 +463,25 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
             "margin": {"t": 150, "b": 40, "l": 50, "r": 50},  # Added top margin for title space
         }
     }
+
+    fig_total_time = {
+        "data": total_time_data,
+        "layout": {
+            "title": {
+                "text": f"Total Time vs {x_col}",
+                "font": {"size": 24, "family": "Arial, sans-serif", "color": "#333"}
+            },
+            "xaxis": {"title": x_col},
+            "yaxis": {"title": "Time (ms)"},
+            "plot_bgcolor": "#f9f9f9",
+            "paper_bgcolor": "#ffffff",
+            "legend": {"orientation": "h", "x": 0, "y": -0.2},
+            "titlefont": {"size": 24, "family": "Arial, sans-serif", "color": "#333"},
+            "margin": {"t": 150, "b": 40, "l": 50, "r": 50},
+        }
+    }
     
-    return fig_enc_time, fig_dec_time, fig_cpu, fig_mem
+    return fig_enc_time, fig_dec_time, fig_cpu, fig_mem, fig_total_time
 
 @app.callback(
     [Output("user1-chat-box", "children"),

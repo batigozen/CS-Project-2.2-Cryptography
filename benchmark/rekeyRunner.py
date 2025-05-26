@@ -63,7 +63,7 @@ class RekeyManager:
         avg_dec_time = total_dec_time 
         avg_overhead = total_overhead 
 
-        DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead)
+        DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead, total_enc_time + total_dec_time)
 
         return avg_enc_time, avg_dec_time, avg_overhead
 
