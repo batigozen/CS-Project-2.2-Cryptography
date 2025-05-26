@@ -1,4 +1,5 @@
 import csv
+import shutil
 import time
 from dash import Dash, callback, dcc, html, callback_context
 import dash
@@ -75,7 +76,7 @@ def create_visualizer_layout():
                                     {"label": "Hybrid (AES+RSA)", "value": "Hybrid"},
                                     {"label": "TreeKEM", "value": "TreeKEM"},
                                 ],
-                                value=["AES-GCM"],  # default selection
+                                value=[],
                                 labelStyle={"marginBottom": "8px", "fontSize": "18px"},
                                 style={
                                     "fontWeight": "bold",
@@ -504,12 +505,8 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         return dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update, dash.no_update
     trigger_id = ctx.triggered_id
     group_users = users.load_group_users()
-
-    # Ensure group is initialized
     group_size_str = str(group_size)
-    if group_size_str not in group_users:
-        group_users[group_size_str] = ["User 1", "User 2"]
-        users.save_group_users(group_users)
+    
 
     if trigger_id == "add-user-btn":
         rekey_times = []
@@ -546,19 +543,14 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
             users.save_group_users(group_users)
         return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
     elif trigger_id == "clear-users-btn":
-        rekey_times = []
+        ## reset the group users, copy file users2.json to users.json
+        shutil.copyfile('users2.json', 'users.json')
+
+
+
+
+
         
-        for i in range (2, len(group_users[group_size_str])):
-            removed_user = group_users[group_size_str].pop()
-        users.save_group_users(group_users)
-
-        for algo in algorithms:
-            manager = RekeyManager(algo)
-            elapsed = manager.add_user(len(group_users[group_size_str]))
-            print(f"[{algo}] Rekey time after removing {removed_user}:: {elapsed:.2f} ms")
-            rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
-
-        return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
     elif trigger_id == "send-btn" and user1_message:
         # Run the test on the user input message
         group_size_str = str(group_size)
