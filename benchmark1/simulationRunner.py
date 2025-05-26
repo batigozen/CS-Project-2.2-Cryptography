@@ -5,7 +5,7 @@ import tracemalloc
 
 import psutil
 from algorithms.aes_gcm import AESGCM
-from benchmark.logger import DataLogger
+from logger import DataLogger
 from algorithms.double_ratchet import DoubleRatchet
 from algorithms.treekem import TreeKEM
 from algorithms.hybrid import HybridEncryption

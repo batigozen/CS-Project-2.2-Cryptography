@@ -1,30 +1,33 @@
 import random
 import time
 from algorithms.aes_gcm import AESGCM
-from benchmark.logger import DataLogger
+from logger import DataLogger
 from algorithms.double_ratchet import DoubleRatchet
 from algorithms.treekem import TreeKEM
 from algorithms.hybrid import HybridEncryption
+
+
 class RekeyManager:
     _active_groups = {}
+
     def __init__(self, algorithm="AES-GCM"):
         self.mainAlgorithm = algorithm
 
         if algorithm == "AES-GCM":
             self.engine_class = AESGCM
-                        
+
         elif algorithm == "DoubleRatchet":
             self.engine_class = DoubleRatchet
-            
+
         elif algorithm == "TreeKEM":
             self.engine_class = TreeKEM
-            
+
         elif algorithm == "Hybrid":
             self.engine_class = HybridEncryption
-            
+
         else:
             raise ValueError("Unsupported encryption algorithm")
-                             
+
     def run_test2(self, group_size, message_size, message):
         engine = self.initialize_group(group_size)
         key = bytes(random.getrandbits(8) for _ in range(32))  # AES-256 key
@@ -33,9 +36,9 @@ class RekeyManager:
         total_dec_time = 0
         total_overhead = 0
 
-        for receiver_id in range(1,group_size):
+        for receiver_id in range(1, group_size):
 
-            plaintext = message.encode()  
+            plaintext = message.encode()
 
             if self.mainAlgorithm == "Hybrid":
                 ciphertext, iv, enc_keys, enc_time = engine.encrypt(plaintext)
@@ -48,7 +51,7 @@ class RekeyManager:
             elif self.mainAlgorithm == "DoubleRatchet":
                 nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
-                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext) 
+                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
             else:
                 password = "shared_password"
                 engine.start_session(sender_id, receiver_id, password)
@@ -58,12 +61,13 @@ class RekeyManager:
 
             total_enc_time += enc_time
             total_dec_time += dec_time
-           
-        avg_enc_time = total_enc_time 
-        avg_dec_time = total_dec_time 
-        avg_overhead = total_overhead 
 
-        DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead, total_enc_time + total_dec_time)
+        avg_enc_time = total_enc_time
+        avg_dec_time = total_dec_time
+        avg_overhead = total_overhead
+
+        DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead,
+                              total_enc_time + total_dec_time)
 
         return avg_enc_time, avg_dec_time, avg_overhead
 
@@ -81,7 +85,7 @@ class RekeyManager:
                 engine.update_group(0, group_size)
                 self._active_groups[group_size] = engine
         return self._active_groups[group_size]
-                                  
+
     def add_user(self, current_size):
         new_size = current_size + 1
         if current_size not in self._active_groups:
@@ -117,14 +121,14 @@ class RekeyManager:
         if new_size < 2:
             print("[ERROR] Cannot reduce group below 2 users")
             return 0  # Minimum group size
-        
+
         if current_size not in self._active_groups:
             print(f"[WARNING] No active group for size {current_size}")
             return 0
-        
+
         try:
             engine = self._active_groups[current_size]
-            
+
             start_time = time.time()
             print(current_size, "", new_size)
             if self.mainAlgorithm == "TreeKEM":
@@ -135,13 +139,13 @@ class RekeyManager:
                 engine.update_group(current_size, new_size)
             else:
                 engine.update_group(current_size, new_size)
-            
+
             self._active_groups[new_size] = engine
             if current_size in self._active_groups:
                 del self._active_groups[current_size]
 
             elapsed = (time.time() - start_time) * 1000
-        
+
             DataLogger.log_rekey_time(self.mainAlgorithm, current_size, elapsed, "remove")
         except Exception as e:
             print(f"[ERROR] Failed to remove user: {str(e)}")
