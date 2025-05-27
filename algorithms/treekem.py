@@ -183,4 +183,7 @@ class TreeKEM:
                 count = 0
                 next_level_count *= 2
 
+    def get_tree_height(self):
+        return self.tree_height
+
 

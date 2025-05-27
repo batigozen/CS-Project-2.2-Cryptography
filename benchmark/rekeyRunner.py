@@ -99,8 +99,8 @@ class RekeyManager:
             engine.update_group(current_size, new_size)
             print(f"Current tree height after update: {engine.tree_height}")
             #engine.print_tree()
-        elif self.mainAlgorithm == "DoubleRatchet":
-            engine.update_group(current_size, new_size)
+        ##elif self.mainAlgorithm == "DoubleRatchet":
+           ## engine.update_group(current_size, new_size)
         else:
             engine.update_group(current_size, new_size)
 

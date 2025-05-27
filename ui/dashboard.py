@@ -135,7 +135,7 @@ def create_visualizer_layout():
                                 id="group-size-dropdown",
                                 options=[
                                     {"label": str(size), "value": size}
-                                    for size in [5, 50, 100, 1000, 10000]
+                                    for size in [5, 50, 100, 1000, 5000, 10000]
                                 ],
                                 value=5,
                                 style={
