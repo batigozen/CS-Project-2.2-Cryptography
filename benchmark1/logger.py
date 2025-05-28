@@ -1,9 +1,9 @@
-import os
 import csv
-import psutil
+import os
+
 import pandas as pd
 
-LOG_FILE = "/Users/aukjeheijthuijzen/Documents/ProjectSecurity/team03/results/encryption_results.csv"
+LOG_FILE = "results/encryption_results.csv"
 
 
 class DataLogger:

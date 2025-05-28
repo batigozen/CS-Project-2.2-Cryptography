@@ -1,10 +1,11 @@
 import random
 import time
+
 from algorithms.aes_gcm import AESGCM
-from logger import DataLogger
-from algorithms.double_ratchet import DoubleRatchet
-from algorithms.treekem import TreeKEM
+from algorithms.double_ratchet import Ratchet
 from algorithms.hybrid import HybridEncryption
+from algorithms.treekem import TreeKEM
+from benchmark1.logger import DataLogger
 
 
 class RekeyManager:
@@ -16,8 +17,8 @@ class RekeyManager:
         if algorithm == "AES-GCM":
             self.engine_class = AESGCM
 
-        elif algorithm == "DoubleRatchet":
-            self.engine_class = DoubleRatchet
+        elif algorithm == "RatchetTree":
+            self.engine_class = Ratchet
 
         elif algorithm == "TreeKEM":
             self.engine_class = TreeKEM
@@ -36,6 +37,13 @@ class RekeyManager:
         total_dec_time = 0
         total_overhead = 0
 
+        if self.mainAlgorithm == "RatchetTree":
+            plaintext = message.encode()
+            nonce, ciphertext, tag, enc_time = engine.encrypt(
+                plaintext, sender_id, 1
+            )
+            total_enc_time += enc_time
+
         for receiver_id in range(1, group_size):
 
             plaintext = message.encode()
@@ -48,8 +56,7 @@ class RekeyManager:
                 ciphertext, iv, key, enc_time = engine.encrypt(plaintext)
                 _, dec_time = engine.decrypt(key, iv, ciphertext)
                 total_overhead += len(ciphertext) + len(iv) - len(plaintext)
-            elif self.mainAlgorithm == "DoubleRatchet":
-                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
+            elif self.mainAlgorithm == "RatchetTree":
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
                 total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
             else:
@@ -76,7 +83,7 @@ class RekeyManager:
         if group_size not in self._active_groups:
             if self.mainAlgorithm == "Hybrid":
                 self._active_groups[group_size] = self.engine_class(group_size)
-            elif self.mainAlgorithm == "DoubleRatchet":
+            elif self.mainAlgorithm == "RatchetTree":
                 self._active_groups[group_size] = self.engine_class()
                 users = list(range(group_size))
                 self._active_groups[group_size].initial_key_agreement(users)

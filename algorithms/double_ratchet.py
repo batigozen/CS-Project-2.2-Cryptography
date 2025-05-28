@@ -1,161 +1,252 @@
+import hashlib
 import time
+import os
 from Crypto.Cipher import AES
-from cryptography.hazmat.primitives.asymmetric import x25519
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from Crypto.Hash import HMAC, SHA256
+from typing import Dict, Tuple, List, Optional
 
 MSG_LABEL = b"msg"
+HKDF_LEN = 64
+CHECK_STRIDE = 32
 
 
-def derive_key(key_mat: bytes, info: bytes = b"", length=64) -> (bytes, bytes):
+def derive_key(ck: bytes) -> Tuple[bytes, bytes]:
     """
-    HKDF-based key derivation. Length bytes are derived from the key material.
-    :param key_mat: input keying material (secret)
-    :param info: context string
-    :param length: total number of bytes to pull from HKDF
-    :return: a tuple (part1, part2) each half of the length
+    One HMAC per step:
+    mk = HMAC(ck, 0x01)
+    ck' = HMAC(ck, 0x02)
+    Same security as HKDF, 2x faster
     """
-    hkdf = HKDF(
-        algorithm=hashes.SHA256(),
-        length=length,
-        salt=None,
-        info=info
-    )
-    key = hkdf.derive(key_mat)
-    half = length // 2
-    return key[:half], key[half:]
+    mk = HMAC.new(ck, b"\x01", SHA256).digest()[:32]
+    ck_next = HMAC.new(ck, b"\x02", SHA256).digest()
+    return mk, ck_next
 
 
-class DoubleRatchet:
+def _hash(left: bytes, right: bytes) -> bytes:
+    h = hashlib.sha256()
+    h.update(left)
+    h.update(right)
+    return h.digest()
+
+
+class TreeNodeR:
+    __slots__ = ("secret", "left", "right", "parent")
+
+    def __init__(self, secret: bytes):
+        self.secret = secret
+        self.left: Optional[TreeNodeR] = None
+        self.right: Optional[TreeNodeR] = None
+        self.parent: Optional[TreeNodeR] = None
+
+
+class Ratchet:
 
     def __init__(self):
-        self.name = "DoubleRatchet"
-        self.sessions = {}
+        self.name = "RatchetTree"
 
+        self._epoch: int = 0
+        self._root: Optional[TreeNodeR] = None
+        self._leaf: Dict[int, TreeNodeR] = {}
+
+        # one send-chain per sender and epoch
+        self._send: Dict[int, RatchetState] = {}
+        # last index seen from every sender (adds replay-protection)
+        self._last_seen: Dict[int, Dict[int, int]] = {}
 
     def encrypt(self, plaintext: bytes, sender_id: int, receiver_id: int):
         """
-        Encrypt plaintext using AES.
-        :param plaintext:
-        :param key:
-        :return: (nonce, ciphertext, tag, enc_time)
+        Encrypt using the sender's symmetric chain
         """
-        sender_state = self.sessions[(sender_id, receiver_id)]
-        msg_key = sender_state.ratchet_send()
+        state = self._send[sender_id]
+        msg_key = state.next_msg_key()
+
         cipher = AES.new(msg_key, AES.MODE_GCM)
-
-        start_time = time.perf_counter()
+        t0 = time.perf_counter()
         ciphertext, tag = cipher.encrypt_and_digest(plaintext)
-        enc_time = (time.perf_counter() - start_time) * 1000  # Convert to ms
+        enc_time = (time.perf_counter() - t0) * 1000
+        header = self.pack_header(sender_id, state.index - 1)
 
-        return cipher.nonce, ciphertext, tag, enc_time
+        return header + cipher.nonce, ciphertext, tag, enc_time
 
-    def decrypt(self, nonce: bytes, ciphertext: bytes, tag: bytes, receiver_id: int, sender_id: int):
+    def decrypt(self, hdr_nonce: bytes, ciphertext: bytes, tag: bytes, receiver_id: int, sender_id: int):
         """
         Decrypt ciphertext using AES.
-        :param receiver_id: id of the user receiving the message
-        :param nonce:
-        :param ciphertext: encrypted plaintext
-        :param tag:
-        :param key:
-        :return:
         """
-        receiver_state = self.sessions[(receiver_id, sender_id)]
-        msg_key = receiver_state.ratchet_recv()
-        cipher = AES.new(msg_key, AES.MODE_GCM, nonce=nonce)
+        hdr, nonce = hdr_nonce[:12], hdr_nonce[12:]
+        e, s, i = self.unpack_header(hdr)
 
+        if e != self._epoch:
+            raise ValueError("Old/Future epoch ")
+
+        receiver_tbl = self._last_seen.setdefault(receiver_id, {})
+        last = receiver_tbl.get(s, -1)
+        if i <= last:
+            raise ValueError("Replay")
+        receiver_tbl[s] = i
+
+        ck, base = self.load_ckpt(receiver_tbl, i, s)
+        for _ in range(i - base + 1):
+            mk, ck = derive_key(ck)
+        self.store_ckpt(receiver_tbl, i, ck)
+
+        cipher = AES.new(mk, AES.MODE_GCM, nonce=nonce)
         start_time = time.perf_counter()
         plaintext = cipher.decrypt_and_verify(ciphertext, tag)
         dec_time = (time.perf_counter() - start_time) * 1000  # Convert to ms
 
         return plaintext, dec_time
 
+    def update_path(self, node: TreeNodeR) -> None:
+        """
+        Re-hash parents up to root -- O(log N)
+        :param node:
+        :return:
+        """
+        while node.parent:
+            p = node.parent
+            left, right = p.left.secret, p.right.secret
+            p.secret = _hash(left, right)
+            node = p
+
+    def add_user(self, new_id: int) -> None:
+        """
+        Add one new leaf as the right child of a parent hanging off
+        the current root.
+        :param new_id:
+        :return:
+        """
+        leaf = TreeNodeR(os.urandom(32))
+        old_root = self._root
+        parent_secret = _hash(old_root.secret, leaf.secret)
+        parent = TreeNodeR(parent_secret)
+        parent.left, parent.right = old_root, leaf
+        old_root.parent = leaf.parent = parent
+        self._root = parent
+
+        self._leaf[new_id] = leaf
+        self.update_path(leaf)
+        self.rekey_all()
+
+    def remove_user(self, id: int) -> None:
+        """
+        Remove a leaf and collapse its parent (re-attach sibling)
+        :param id:
+        :return:
+        """
+        leaf = self._leaf.pop(id)
+        parent = leaf.parent
+        if parent is None:  # If only member
+            self._root = None
+            return
+        sibling = parent.left if parent.right is leaf else parent.right
+        grand = parent.parent
+        if grand is None:
+            self._root = sibling
+            sibling.parent = None
+        else:
+            if grand.left is parent:
+                grand.left = sibling
+            else:
+                grand.right = sibling
+            sibling.parent = grand
+            self.update_path(sibling)
+
+        self.rekey_all()
+
     def update_group(self, old_size, new_size):
-        users = list(range(new_size))
-        self.initial_key_agreement(users)
+        """
+        If new_size == old_size + 1 -> add user (id = old_size)
+        If new_size == old_size - 1 -> remove the last users
+        Else rebuild tree from scratch
+        :param old_size:
+        :param new_size:
+        :return:
+        """
+        if new_size == old_size + 1:
+            self.add_user(new_size - 1)
+        elif new_size == old_size - 1:
+            self.remove_user(old_size - 1)
+        else:
+            self.initial_key_agreement(list(range(new_size)))
 
     def initial_key_agreement(self, users):
         """
-        Initial key exchange to set up a root key.
-        :return: state of both users (Alice's state, Bob's state)
+        Build a binary tree over the user ID and derive the first group
+        root secret. Then give every participant a sender chain
+        :param users:
+        :return:
         """
-        priv_keys = {}
-        pub_keys = {}
+        leaves: List[TreeNodeR] = []
+        for id in users:
+            leaf_secret = os.urandom(32)
+            node = TreeNodeR(leaf_secret)
+            self._leaf[id] = node
+            leaves.append(node)
 
-        for user in users:
-            priv_keys[user] = x25519.X25519PrivateKey.generate()
-            pub_keys[user] = priv_keys[user].public_key()
+        while len(leaves) > 1:
+            new_level: List[TreeNodeR] = []
+            it = iter(leaves)
+            for left in it:
+                right = next(it, None)
+                if right is None:
+                    new_level.append(left)
+                    continue
+                parent_secret = _hash(left.secret, right.secret)
+                parent = TreeNodeR(parent_secret)
+                parent.left, parent.right = left, right
+                left.parent = right.parent = parent
+                new_level.append(parent)
+            leaves = new_level
 
-        for sender in users:
-            for receiver in users:
-                if sender != receiver:
-                    shared_secret = priv_keys[sender].exchange(pub_keys[receiver])
-                    root_key, extra = derive_key(shared_secret, b"root_key_init")
-                    ck_send, ck_recv = derive_key(extra, b"chain_keys_init")
+        self._root = leaves[0]
 
-                    self.sessions[(sender, receiver)] = DoubleRatchetState(
-                        root_key=root_key,
-                        our_dh_private=priv_keys[sender],
-                        their_dh_public=pub_keys[receiver],
-                        send_chain_key=ck_send,
-                        recv_chain_key=ck_recv
-                    )
+        self._epoch = 0
+        self.rekey_all()
 
-                    self.sessions[(receiver, sender)] = DoubleRatchetState(
-                        root_key=root_key,
-                        our_dh_private=priv_keys[receiver],
-                        their_dh_public=pub_keys[sender],
-                        send_chain_key=ck_recv,
-                        recv_chain_key=ck_send
-                    )
+    def rekey_all(self):
+        """
+        Derive sender chains from the current root secret
+        :return:
+        """
+        self._send.clear()
+        self._last_seen = {rid: {} for rid in self._leaf.keys()}
+        self._seed = {}
+        for id in self._leaf.keys():
+            ck0 = HMAC.new(self._root.secret, f"sender{id}".encode(), SHA256).digest()
+            self._send[id] = RatchetState(ck0)
+            self._seed[id] = ck0
+
+    def pack_header(self, sender_id: int, index: int) -> bytes:
+        return (self._epoch.to_bytes(4, 'big') +
+                sender_id.to_bytes(4, 'big') +
+                index.to_bytes(4, 'big'))
+
+    def unpack_header(self, hdr: bytes):
+        e = int.from_bytes(hdr[0:4], 'big')
+        s = int.from_bytes(hdr[4:8], 'big')
+        i = int.from_bytes(hdr[8:12], 'big')
+        return e, s, i
+
+    def store_ckpt(self, receiver_tbl, idx, ck):
+        if idx % CHECK_STRIDE == CHECK_STRIDE - 1:
+            receiver_tbl.setdefault('ckpt', {})[idx // CHECK_STRIDE] = ck
+
+    def load_ckpt(self, receiver_tbl, idx, s):
+        m = idx // CHECK_STRIDE
+        return receiver_tbl.get('ckpt', {}).get(m, self._seed[s]), m * CHECK_STRIDE
 
 
-class DoubleRatchetState:
+class RatchetState:
     """
-    Stores the state for each pair of users
-    Each user has:
-    - root_key
-    - send_chain_key
-    - recv_chain_key
-    - our current DH key pair
-    - their current public DH key
+    Single symmetric sender-key chain per sender
     """
+    __slots__ = ("ck", "index")
 
-    def __init__(self, root_key, our_dh_private, their_dh_public, send_chain_key, recv_chain_key):
-        self.root_key = root_key
-        self.our_dh_private = our_dh_private
-        self.their_dh_public = their_dh_public
-        self.send_chain_key = send_chain_key
-        self.recv_chain_key = recv_chain_key
+    def __init__(self, chain_key: bytes):
+        self.ck = chain_key
+        self.index = 0
 
-    def ratchet_send(self):
-        """
-        Move forward on sending chain:
-        - Derive next message key from send_chain_key
-        - Update send_chain_key
-        :return: message_key
-        """
-        # Derive message_key, next_send_chain_key from send_chain_key
-        msg_key, next_chain_key = derive_key(self.send_chain_key, MSG_LABEL)
-        self.send_chain_key = next_chain_key
-        return msg_key
-
-    def ratchet_recv(self):
-        """
-        Move forward on receiving chain:
-        - Derive next message key from recv_chain_key
-        - Update recv_chain_key
-        :return: message_key
-        """
-        msg_key, next_chain_key = derive_key(self.recv_chain_key, MSG_LABEL)
-        self.recv_chain_key = next_chain_key
-        return msg_key
-
-
-
-
-
-
-
-    
+    def next_msg_key(self) -> bytes:
+        mk, self.ck = derive_key(self.ck)
+        self.index += 1
+        return mk

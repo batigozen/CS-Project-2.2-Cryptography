@@ -5,9 +5,9 @@ import dash
 from dash.dependencies import Input, Output, State
 import os
 import pandas as pd
-from benchmark.logger import DataLogger
-from benchmark.simulationRunner import EncryptionManager
-from benchmark.rekeyRunner import RekeyManager
+from benchmark1.logger import DataLogger
+from benchmark1.simulationRunner import EncryptionManager
+from benchmark1.rekeyRunner import RekeyManager
 from simulation import users
 from ui import chat
 from ui.chat import create_chat_layout
@@ -71,7 +71,7 @@ def create_visualizer_layout():
                                 id="algorithm-checklist",
                                 options=[
                                     {"label": "AES-GCM", "value": "AES-GCM"},
-                                    {"label": "Double Ratchet", "value": "DoubleRatchet"},
+                                    {"label": "Ratchet Tree", "value": "RatchetTree"},
                                     {"label": "Hybrid (AES+RSA)", "value": "Hybrid"},
                                     {"label": "TreeKEM", "value": "TreeKEM"},
                                 ],
