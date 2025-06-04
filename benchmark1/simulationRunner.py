@@ -47,7 +47,7 @@ class EncryptionManager:
         total_enc_time = 0
         total_dec_time = 0
         total_overhead = 0
-        print(f"o {self.mainAlgorithm}, {self.engine_class}, {group_size}, {sender_id}")
+        # print(f"o {self.mainAlgorithm}, {self.engine_class}, {group_size}, {sender_id}")
 
         if self.mainAlgorithm == "RatchetTree":
             nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, 1)
