@@ -547,15 +547,26 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
     elif trigger_id == "clear-users-btn":
         rekey_times = []
+
+        removed_any = False
+        last_removed_user = None
         
-        for i in range (2, len(group_users[group_size_str])):
-            removed_user = group_users[group_size_str].pop()
-        users.save_group_users(group_users)
+        if len(group_users[group_size_str]) > 2:
+            removed_any = True
+            for i in range(2, len(group_users[group_size_str])):
+                last_removed_user = group_users[group_size_str].pop()
+
+            users.save_group_users(group_users)
 
         for algo in algorithms:
             manager = RekeyManager(algo)
             elapsed = manager.add_user(len(group_users[group_size_str]))
-            print(f"[{algo}] Rekey time after removing {removed_user}:: {elapsed:.2f} ms")
+
+            if removed_any:
+                print(f"[{algo}] Rekey time after removing {removed_user}:: {elapsed:.2f} ms")
+            else:
+                print(f"[{algo}] Rekey time (no users removed):: {elapsed:.2f} ms")
+            
             rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
 
         return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update

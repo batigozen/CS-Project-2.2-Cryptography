@@ -1,5 +1,6 @@
 import random
 import time
+import psutil
 
 from algorithms.aes_gcm import AESGCM
 from algorithms.double_ratchet import Ratchet
@@ -72,9 +73,12 @@ class RekeyManager:
         avg_enc_time = total_enc_time
         avg_dec_time = total_dec_time
         avg_overhead = total_overhead
+        cpu_usage = psutil.cpu_percent(interval=0.1)
+        memory_usage = psutil.virtual_memory().percent
 
-        DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead,
-                              total_enc_time + total_dec_time)
+
+        DataLogger.log_result(engine.name,group_size,message_size,avg_enc_time,avg_dec_time,cpu_usage,memory_usage,avg_overhead,total_enc_time + total_dec_time)
+
 
         return avg_enc_time, avg_dec_time, avg_overhead
 
