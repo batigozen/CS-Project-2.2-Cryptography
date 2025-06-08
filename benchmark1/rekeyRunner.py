@@ -30,6 +30,8 @@ class RekeyManager:
             raise ValueError("Unsupported encryption algorithm")
 
     def run_test2(self, group_size, message_size, message):
+        total_start_time = time.perf_counter()
+
         engine = self.initialize_group(group_size)
         key = bytes(random.getrandbits(8) for _ in range(32))  # AES-256 key
         sender_id = 0
@@ -69,12 +71,13 @@ class RekeyManager:
             total_enc_time += enc_time
             total_dec_time += dec_time
 
-        avg_enc_time = total_enc_time
-        avg_dec_time = total_dec_time
-        avg_overhead = total_overhead
+        avg_enc_time = total_enc_time 
+        avg_dec_time = total_dec_time 
+        avg_overhead = total_overhead 
+        total_end_time = time.perf_counter()
+        total_time = (total_end_time - total_start_time) * 1000  # Convert to ms
 
-        DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead,
-                              total_enc_time + total_dec_time)
+        #DataLogger.log_result(engine.name, group_size, message_size, avg_enc_time, avg_dec_time, avg_overhead, total_time)
 
         return avg_enc_time, avg_dec_time, avg_overhead
 
@@ -94,13 +97,13 @@ class RekeyManager:
         return self._active_groups[group_size]
 
     def add_user(self, current_size):
+        total_start_time = time.perf_counter()
         new_size = current_size + 1
         if current_size not in self._active_groups:
             self.initialize_group(current_size)
 
         engine = self._active_groups[current_size]
         # Measure rekey time for the specific algorithm
-        start_time = time.time()
         print(current_size, "", new_size)
 
         print(f"[DEBUG] Using algorithm: {self.mainAlgorithm}")
@@ -109,7 +112,6 @@ class RekeyManager:
             print(f"Current tree height before update: {engine.tree_height}")
             engine.update_group(current_size, new_size)
             print(f"Current tree height after update: {engine.tree_height}")
-            #engine.print_tree()
         elif self.mainAlgorithm == "DoubleRatchet":
             engine.update_group(current_size, new_size)
         else:
@@ -119,9 +121,10 @@ class RekeyManager:
         if current_size in self._active_groups:
             del self._active_groups[current_size]
 
-        elapsed = (time.time() - start_time) * 1000
-        DataLogger.log_rekey_time(self.mainAlgorithm, current_size, elapsed, "add")
-        return elapsed
+        total_end_time = time.perf_counter()
+        total_time = (total_end_time - total_start_time) * 1000  # Convert to ms
+        DataLogger.log_rekey_time(self.mainAlgorithm, current_size, total_time, "add")
+        return total_time
 
     def remove_user(self, current_size):
         new_size = current_size - 1
@@ -134,13 +137,11 @@ class RekeyManager:
             return 0
 
         try:
+            total_start_time = time.perf_counter()
             engine = self._active_groups[current_size]
-
-            start_time = time.time()
             print(current_size, "", new_size)
             if self.mainAlgorithm == "TreeKEM":
                 engine.update_group(current_size, new_size)
-                engine.print_tree()
 
             elif self.mainAlgorithm == "DoubleRatchet":
                 engine.update_group(current_size, new_size)
@@ -151,10 +152,10 @@ class RekeyManager:
             if current_size in self._active_groups:
                 del self._active_groups[current_size]
 
-            elapsed = (time.time() - start_time) * 1000
-
-            DataLogger.log_rekey_time(self.mainAlgorithm, current_size, elapsed, "remove")
+            total_end_time = time.perf_counter()
+            total_time = (total_end_time - total_start_time) * 1000  # Convert to ms
+            DataLogger.log_rekey_time(self.mainAlgorithm, current_size, total_time, "remove")
         except Exception as e:
             print(f"[ERROR] Failed to remove user: {str(e)}")
             return 0
-        return elapsed
+        return total_time
