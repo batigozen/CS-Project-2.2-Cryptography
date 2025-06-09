@@ -612,6 +612,7 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         overheads = []
 
         for algo in algorithms:
+            print(f"[DEBUG] Selected algorithm for encryption: {algo}")
             encryption_manager = RekeyManager(algo)
             enc_time, dec_time, overhead = encryption_manager.run_test2(group_size, len(user1_message), user1_message)
             print(f"[{algo}] Enc time: {enc_time:.2f} ms, Dec time: {dec_time:.2f} ms, Overhead: {overhead:.2f} bytes")

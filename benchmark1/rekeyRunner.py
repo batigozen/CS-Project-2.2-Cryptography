@@ -10,9 +10,10 @@ from benchmark1.logger import DataLogger
 
 
 class RekeyManager:
-    _active_groups = {}
+    #_active_groups = {}
 
     def __init__(self, algorithm="AES-GCM"):
+        self._active_groups = {}
         self.mainAlgorithm = algorithm
 
         if algorithm == "AES-GCM":
@@ -50,23 +51,22 @@ class RekeyManager:
 
             if self.mainAlgorithm == "Hybrid":
                 start_enc = time.perf_counter()
-                ciphertext, iv, enc_keys = engine.encrypt(plaintext)
+                ciphertext, iv, enc_keys, enc_time = engine.encrypt(plaintext)
                 end_enc = time.perf_counter()
                 enc_time = (end_enc - start_enc) * 1000
 
                 start_dec = time.perf_counter()
-                _ = engine.decrypt(enc_keys, iv, ciphertext, receiver_id)
+                _, dec_time = engine.decrypt(enc_keys, iv, ciphertext, receiver_id)
                 end_dec = time.perf_counter()
                 dec_time = (end_dec - start_dec) * 1000
 
                 total_overhead += len(ciphertext) + len(iv) + sum(len(k) for k in enc_keys.values()) - len(plaintext)
 
             elif self.mainAlgorithm == "TreeKEM":
-                start_enc = time.perf_counter()
-                ciphertext, iv, key = engine.encrypt(plaintext)
-                end_enc = time.perf_counter()
-                enc_time = (end_enc - start_enc) * 1000
+                # This is the clean version. We use the enc_time returned by the function.
+                ciphertext, iv, key, enc_time = engine.encrypt(plaintext)
 
+                # The timing for decryption remains the same
                 start_dec = time.perf_counter()
                 _ = engine.decrypt(key, iv, ciphertext)
                 end_dec = time.perf_counter()
@@ -88,7 +88,7 @@ class RekeyManager:
                 engine.start_session(sender_id, receiver_id, password)
 
                 start_enc = time.perf_counter()
-                nonce, ciphertext, tag = engine.encrypt(plaintext, sender_id, receiver_id)
+                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
                 end_enc = time.perf_counter()
                 enc_time = (end_enc - start_enc) * 1000
 
@@ -118,7 +118,7 @@ class RekeyManager:
         """Initialize or get existing group engine"""
         if group_size not in self._active_groups:
             if self.mainAlgorithm == "Hybrid":
-                self._active_groups[group_size] = self.engine_class(group_size)
+                self._active_groups[group_size] = self.engine_class()
             elif self.mainAlgorithm == "RatchetTree":
                 self._active_groups[group_size] = self.engine_class()
                 users = list(range(group_size))
