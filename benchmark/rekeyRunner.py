@@ -89,7 +89,7 @@ class RekeyManager:
 
         engine = self._active_groups[current_size]
         # Measure rekey time for the specific algorithm
-        start_time = time.time()
+        start_time = time.perf_counter()
         print(current_size, "", new_size)
 
         print(f"[DEBUG] Using algorithm: {self.mainAlgorithm}")
@@ -108,7 +108,7 @@ class RekeyManager:
         if current_size in self._active_groups:
             del self._active_groups[current_size]
 
-        elapsed = (time.time() - start_time) * 1000
+        elapsed = (time.perf_counter() - start_time) * 1000
         DataLogger.log_rekey_time(self.mainAlgorithm, current_size, elapsed, "add")
         return elapsed
 
@@ -125,14 +125,15 @@ class RekeyManager:
         try:
             engine = self._active_groups[current_size]
             
-            start_time = time.time()
+            start_time = time.perf_counter()
             print(current_size, "", new_size)
             if self.mainAlgorithm == "TreeKEM":
                 engine.update_group(current_size, new_size)
                 engine.print_tree()
 
             elif self.mainAlgorithm == "DoubleRatchet":
-                engine.update_group(current_size, new_size)
+                engine.remove_user(current_size - 1)
+                #engine.update_group(current_size, new_size)
             else:
                 engine.update_group(current_size, new_size)
             
@@ -140,7 +141,7 @@ class RekeyManager:
             if current_size in self._active_groups:
                 del self._active_groups[current_size]
 
-            elapsed = (time.time() - start_time) * 1000
+            elapsed = (time.perf_counter() - start_time) * 1000
         
             DataLogger.log_rekey_time(self.mainAlgorithm, current_size, elapsed, "remove")
         except Exception as e:

@@ -70,45 +70,89 @@ class DoubleRatchet:
         dec_time = (time.perf_counter() - start_time) * 1000  # Convert to ms
 
         return plaintext, dec_time
+    
+    def remove_user(self, user_id):
+        to_delete = [pair for pair in self.sessions if user_id in pair]
+        for pair in to_delete:
+            del self.sessions[pair]
 
     def update_group(self, old_size, new_size):
-        users = list(range(new_size))
-        self.initial_key_agreement(users)
+        existing_users = list(range(old_size))
+        new_user = new_size - 1
+
+        # Generate keys for the new user
+        new_priv = x25519.X25519PrivateKey.generate()
+        new_pub = new_priv.public_key()
+
+        # Store new user's keys
+        for user in existing_users:
+            # Get or regenerate existing user's private/public key
+            user_priv = x25519.X25519PrivateKey.generate()
+            user_pub = user_priv.public_key()
+
+            # Generate shared secrets (user <-> new_user)
+            shared_secret1 = user_priv.exchange(new_pub)
+            shared_secret2 = new_priv.exchange(user_pub)
+
+            # Derive keys (each direction)
+            root_key1, extra1 = derive_key(shared_secret1, b"root_key_init")
+            ck_send1, ck_recv1 = derive_key(extra1, b"chain_keys_init")
+
+            root_key2, extra2 = derive_key(shared_secret2, b"root_key_init")
+            ck_send2, ck_recv2 = derive_key(extra2, b"chain_keys_init")
+
+            # Set up sessions (both directions)
+            self.sessions[(user, new_user)] = DoubleRatchetState(
+                root_key=root_key1,
+                our_dh_private=user_priv,
+                their_dh_public=new_pub,
+                send_chain_key=ck_send1,
+                recv_chain_key=ck_recv1
+            )
+
+            self.sessions[(new_user, user)] = DoubleRatchetState(
+                root_key=root_key2,
+                our_dh_private=new_priv,
+                their_dh_public=user_pub,
+                send_chain_key=ck_send2,
+                recv_chain_key=ck_recv2
+            )
+
 
     def initial_key_agreement(self, users):
-        """
-        Initial key exchange to set up a root key.
-        :return: state of both users (Alice's state, Bob's state)
-        """
-        priv_keys = {}
-        pub_keys = {}
+            """
+            Initial key exchange to set up a root key.
+            :return: state of both users (Alice's state, Bob's state)
+            """
+            priv_keys = {}
+            pub_keys = {}
 
-        for user in users:
-            priv_keys[user] = x25519.X25519PrivateKey.generate()
-            pub_keys[user] = priv_keys[user].public_key()
+            for user in users:
+                priv_keys[user] = x25519.X25519PrivateKey.generate()
+                pub_keys[user] = priv_keys[user].public_key()
 
-        for sender in users:
-            for receiver in users:
-                if sender != receiver:
-                    shared_secret = priv_keys[sender].exchange(pub_keys[receiver])
-                    root_key, extra = derive_key(shared_secret, b"root_key_init")
-                    ck_send, ck_recv = derive_key(extra, b"chain_keys_init")
+            for sender in users:
+                for receiver in users:
+                    if sender != receiver:
+                        shared_secret = priv_keys[sender].exchange(pub_keys[receiver])
+                        root_key, extra = derive_key(shared_secret, b"root_key_init")
+                        ck_send, ck_recv = derive_key(extra, b"chain_keys_init")
 
-                    self.sessions[(sender, receiver)] = DoubleRatchetState(
-                        root_key=root_key,
-                        our_dh_private=priv_keys[sender],
-                        their_dh_public=pub_keys[receiver],
-                        send_chain_key=ck_send,
-                        recv_chain_key=ck_recv
-                    )
+                        self.sessions[(sender, receiver)] = DoubleRatchetState(
+                            root_key=root_key,
+                            our_dh_private=priv_keys[sender],
+                            their_dh_public=pub_keys[receiver],
+                            send_chain_key=ck_send,
+                            recv_chain_key=ck_recv
+                        )
 
-                    self.sessions[(receiver, sender)] = DoubleRatchetState(
-                        root_key=root_key,
-                        our_dh_private=priv_keys[receiver],
-                        their_dh_public=pub_keys[sender],
-                        send_chain_key=ck_recv,
-                        recv_chain_key=ck_send
-                    )
+                        self.sessions[(receiver, sender)] = DoubleRatchetState(
+                            root_key=root_key,
+                            our_dh_private=priv_keys[receiver],
+                            their_dh_public=pub_keys[sender],
+                            send_chain_key=ck_recv,
+                            recv_chain_key=ck_send
+                        )
 
 
 class DoubleRatchetState:
