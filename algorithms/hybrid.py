@@ -78,15 +78,39 @@ class HybridEncryption:
             return pt, dec_t
 
     def update_group(self, old_size, new_size):
-        start = time.perf_counter()
-
+        """
+        Securely updates the group by adding or removing users and
+        establishing a new group session key.
+        """
+        # --- FIX for add_user ---
+        # First, add or remove users from the user list.
+        # We assume new users come with pre-generated keys for this model.
         if new_size > old_size:
+            # For this simulation, we'll just generate a new key on the fly.
+            # In a real system, you'd be given the public key of the new user.
+            key_size_bits = self.users["user_0"]["priv"].n.bit_length()
             for i in range(old_size, new_size):
-                self._add_user(f"user_{i}", self.users["user_0"]["priv"].n.bit_length())
-        elif new_size < old_size and new_size >= 2:
+                pub, priv = self._pair(key_size_bits)
+                self.users[f"user_{i}"] = {"pub": pub, "priv": priv}
+
+        elif new_size < old_size:
+            # Simply remove the user from the dictionary.
             for i in range(new_size, old_size):
                 uid = f"user_{i}"
                 if uid in self.users:
                     del self.users[uid]
-                    del self.enc_keys[uid]
+
+        # --- FIX for remove_user & a secure add_user ---
+        # 1. Generate a new session key for the new group composition.
+        #    This ensures forward secrecy (removed users can't decrypt) and
+        #    backward secrecy (new users can't decrypt old messages).
+        self.session_key = self._gen_session()
+
+        # 2. Re-encrypt this NEW session key for all CURRENT members.
+        #    This is the main rekeying operation and has O(N) complexity.
+        self.enc_keys = {}
+        for uid, user_data in self.users.items():
+            cipher = PKCS1_OAEP.new(user_data["pub"])
+            self.enc_keys[uid] = cipher.encrypt(self.session_key)
+
         self.group_size = new_size
