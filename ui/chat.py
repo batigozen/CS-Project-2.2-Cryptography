@@ -51,7 +51,7 @@ def create_chat_layout():
                         },
                     ),      
         html.Button(
-                        "Clear Users(Only leave 2)",
+                        "Clear Users",
                         id="clear-users-btn",
                         n_clicks=0,
                         style={

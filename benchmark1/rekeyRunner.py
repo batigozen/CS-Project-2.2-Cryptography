@@ -46,25 +46,57 @@ class RekeyManager:
             total_enc_time += enc_time
 
         for receiver_id in range(1, group_size):
-
             plaintext = message.encode()
 
             if self.mainAlgorithm == "Hybrid":
-                ciphertext, iv, enc_keys, enc_time = engine.encrypt(plaintext)
-                _, dec_time = engine.decrypt(enc_keys, iv, ciphertext, receiver_id)
+                start_enc = time.perf_counter()
+                ciphertext, iv, enc_keys = engine.encrypt(plaintext)
+                end_enc = time.perf_counter()
+                enc_time = (end_enc - start_enc) * 1000
+
+                start_dec = time.perf_counter()
+                _ = engine.decrypt(enc_keys, iv, ciphertext, receiver_id)
+                end_dec = time.perf_counter()
+                dec_time = (end_dec - start_dec) * 1000
+
                 total_overhead += len(ciphertext) + len(iv) + sum(len(k) for k in enc_keys.values()) - len(plaintext)
+
             elif self.mainAlgorithm == "TreeKEM":
-                ciphertext, iv, key, enc_time = engine.encrypt(plaintext)
-                _, dec_time = engine.decrypt(key, iv, ciphertext)
+                start_enc = time.perf_counter()
+                ciphertext, iv, key = engine.encrypt(plaintext)
+                end_enc = time.perf_counter()
+                enc_time = (end_enc - start_enc) * 1000
+
+                start_dec = time.perf_counter()
+                _ = engine.decrypt(key, iv, ciphertext)
+                end_dec = time.perf_counter()
+                dec_time = (end_dec - start_dec) * 1000
+
                 total_overhead += len(ciphertext) + len(iv) - len(plaintext)
+
             elif self.mainAlgorithm == "RatchetTree":
-                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
+                # Encrypt only once (already done), just decrypt here
+                start_dec = time.perf_counter()
+                _ = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
+                end_dec = time.perf_counter()
+                dec_time = (end_dec - start_dec) * 1000
+
                 total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
-            else:
+
+            else:  # AES-GCM / DoubleRatchet
                 password = "shared_password"
                 engine.start_session(sender_id, receiver_id, password)
-                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
-                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
+
+                start_enc = time.perf_counter()
+                nonce, ciphertext, tag = engine.encrypt(plaintext, sender_id, receiver_id)
+                end_enc = time.perf_counter()
+                enc_time = (end_enc - start_enc) * 1000
+
+                start_dec = time.perf_counter()
+                _ = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
+                end_dec = time.perf_counter()
+                dec_time = (end_dec - start_dec) * 1000
+
                 total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
 
             total_enc_time += enc_time

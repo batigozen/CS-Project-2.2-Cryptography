@@ -17,6 +17,10 @@ DataLogger.init_csv()
 app = Dash(__name__)
 app.title = "Encryption Benchmark Visualizer"
 
+# Global dictionary to store persistent managers
+persistent_managers = {}
+
+
 button_style = {
     "padding": "12px 24px",
     "fontSize": "16px",
@@ -278,6 +282,23 @@ app.layout = html.Div(
     ]
 )
 
+# Reset RekeyManager when group size changes
+@app.callback(
+    Output("rekey-time-output", "children", allow_duplicate=True),
+    Input("group-size-dropdown", "value"),
+    State("algorithm-checklist", "value"),
+    prevent_initial_call=True
+)
+def reset_managers_on_group_change(group_size, algorithms):
+    print(f"[INFO] Group size changed to {group_size}, resetting managers...")
+    for algo in algorithms:
+        key = f"{algo}_{group_size}"
+        if key in persistent_managers:
+            print(f"[INFO] Deleting existing RekeyManager for {key}")
+            del persistent_managers[key]
+    return ""
+
+
 @app.callback(
     [Output("encryption-time-graph", "figure"),
      Output("decryption-time-graph", "figure"),
@@ -483,6 +504,17 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
     
     return fig_enc_time, fig_dec_time, fig_cpu, fig_mem, fig_total_time
 
+def get_or_create_manager(algo, group_size):
+    key = f"{algo}_{group_size}"
+    if key not in persistent_managers:
+        print(f"[INFO] Creating new RekeyManager for {key}")
+        persistent_managers[key] = RekeyManager(algo)
+        persistent_managers[key].initialize_group(group_size)
+    else:
+        print(f"[INFO] Using existing RekeyManager for {key}")
+    return persistent_managers[key]
+
+
 @app.callback(
     [Output("user1-chat-box", "children"),
      Output("user2-chat-box", "children"),
@@ -498,6 +530,9 @@ def update_graphs(simulate_clicks, clear_clicks, xaxis_choice, average_clicks, a
      State("group-size-dropdown", "value"),
      State("algorithm-checklist", "value")]
 )
+
+
+
 def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_users_click, user1_message, group_size, algorithms):
     ctx = callback_context
     if not ctx.triggered:
@@ -515,12 +550,10 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
         rekey_times = []
         current_size = len(group_users[group_size_str])
         
-        # Use single manager per algorithm
-        managers = {algo: RekeyManager(algo) for algo in algorithms}
         
         for algo in algorithms:
-            manager = managers[algo]
-            elapsed = manager.add_user(current_size)
+            manager = get_or_create_manager(algo, group_size)
+            elapsed = manager.add_user(len(group_users[group_size_str]))
             rekey_times.append(f"{algo} rekey time: {elapsed:.2f} ms")
         
         # Update UI state after all operations
@@ -539,7 +572,7 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
             removed_user = group_users[group_size_str].pop()
 
             for algo in algorithms:
-                manager = RekeyManager(algo)
+                manager = get_or_create_manager(algo, group_size)
                 elapsed = manager.remove_user(original_size)
                 rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
 
@@ -548,28 +581,24 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
     elif trigger_id == "clear-users-btn":
         rekey_times = []
 
-        removed_any = False
-        last_removed_user = None
-        
-        if len(group_users[group_size_str]) > 2:
-            removed_any = True
-            for i in range(2, len(group_users[group_size_str])):
-                last_removed_user = group_users[group_size_str].pop()
+        # Generate correct list of users based on the dropdown group size
+        full_user_list = [f"User {i+1}" for i in range(group_size)]
+        group_users[group_size_str] = full_user_list
+        users.save_group_users(group_users)
 
-            users.save_group_users(group_users)
-
+        # Delete existing manager instance if needed
         for algo in algorithms:
-            manager = RekeyManager(algo)
-            elapsed = manager.add_user(len(group_users[group_size_str]))
+            key = f"{algo}_{group_size}"
+            if key in persistent_managers:
+                del persistent_managers[key]
 
-            if removed_any:
-                print(f"[{algo}] Rekey time after removing {removed_user}:: {elapsed:.2f} ms")
-            else:
-                print(f"[{algo}] Rekey time (no users removed):: {elapsed:.2f} ms")
-            
+            # Create new manager and re-initialize with full group
+            manager = get_or_create_manager(algo, group_size)
+            elapsed = manager.add_user(len(full_user_list))  # Reinitialize timing
             rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
 
         return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
+
     elif trigger_id == "send-btn" and user1_message:
         # Run the test on the user input message
         group_size_str = str(group_size)

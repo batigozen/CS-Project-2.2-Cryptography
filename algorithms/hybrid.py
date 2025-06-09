@@ -78,6 +78,8 @@ class HybridEncryption:
             return pt, dec_t
 
     def update_group(self, old_size, new_size):
+        start = time.perf_counter()
+
         if new_size > old_size:
             for i in range(old_size, new_size):
                 self._add_user(f"user_{i}", self.users["user_0"]["priv"].n.bit_length())

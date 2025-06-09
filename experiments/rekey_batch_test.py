@@ -1,9 +1,9 @@
 from benchmark1.rekeyRunner import RekeyManager
 import time
 
-algorithms = ["AES-GCM", "RatchetTree", "Hybrid", "TreeKEM"]
-initial_sizes = [5, 50, 100, 1000, 10000]
-rekeys_per_group = 10  # how many times to rekey (add user)
+algorithms = ["TreeKEM"]
+initial_sizes = [5, 50, 100, 500]
+rekeys_per_group = 5  # how many times to rekey (add user)
 repetitions = 5 # Number of times to test 1 experiment
 
 def run_rekeying_experiments():
