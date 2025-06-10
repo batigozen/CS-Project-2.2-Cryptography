@@ -6,7 +6,8 @@ import tracemalloc
 import psutil
 
 from algorithms.aes_gcm import AESGCM
-from algorithms.double_ratchet import Ratchet
+from algorithms.ratchet_tree import Ratchet
+from algorithms.double_ratchet import DoubleRatchet
 from algorithms.hybrid import HybridEncryption
 from algorithms.treekem import TreeKEM
 from benchmark1.logger import DataLogger
@@ -28,7 +29,10 @@ class EncryptionManager:
             
         elif algorithm == "Hybrid":
             self.engine_class = HybridEncryption
-            
+
+        elif algorithm == "DoubleRatchet":
+            self.engine_class = DoubleRatchet    
+
         else:
             raise ValueError("Unsupported encryption algorithm")
                              
@@ -64,7 +68,11 @@ class EncryptionManager:
                 total_overhead += len(ciphertext) + len(iv) - len(plaintext)
             elif self.mainAlgorithm == "RatchetTree":
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
-                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext) 
+                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
+            elif self.mainAlgorithm == "DoubleRatchet":
+                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
+                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
+                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)      
             else:
                 engine.start_session(sender_id, receiver_id, password)
                 nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
@@ -99,6 +107,10 @@ class EncryptionManager:
                 self._active_groups[group_size] = self.engine_class()
                 users = list(range(group_size))
                 self._active_groups[group_size].initial_key_agreement(users)
+            elif self.mainAlgorithm == "DoubleRatchet":
+                self._active_groups[group_size] = self.engine_class()
+                users = list(range(group_size))
+                self._active_groups[group_size].initial_key_agreement(users)    
             else:
                 self._active_groups[group_size] = self.engine_class()
         return self._active_groups[group_size]

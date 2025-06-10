@@ -1,4 +1,5 @@
 import csv
+import shutil
 import time
 from dash import Dash, callback, dcc, html, callback_context
 import dash
@@ -75,6 +76,7 @@ def create_visualizer_layout():
                                 id="algorithm-checklist",
                                 options=[
                                     {"label": "AES-GCM", "value": "AES-GCM"},
+                                    {"label": "Double Ratchet", "value": "DoubleRatchet"},
                                     {"label": "Ratchet Tree", "value": "RatchetTree"},
                                     {"label": "Hybrid (AES+RSA)", "value": "Hybrid"},
                                     {"label": "TreeKEM", "value": "TreeKEM"},
@@ -579,25 +581,21 @@ def handle_message_send(send_clicks, add_user_click, remove_user_click, clear_us
             users.save_group_users(group_users)
         return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
     elif trigger_id == "clear-users-btn":
-        rekey_times = []
+        ## reset the group users, copy file users2.json to users.json
+        shutil.copyfile('users2.json', 'users.json')
 
-        # Generate correct list of users based on the dropdown group size
-        full_user_list = [f"User {i+1}" for i in range(group_size)]
-        group_users[group_size_str] = full_user_list
-        users.save_group_users(group_users)
+        # # Delete existing manager instance if needed
+        # for algo in algorithms:
+        #     key = f"{algo}_{group_size}"
+        #     if key in persistent_managers:
+        #         del persistent_managers[key]
 
-        # Delete existing manager instance if needed
-        for algo in algorithms:
-            key = f"{algo}_{group_size}"
-            if key in persistent_managers:
-                del persistent_managers[key]
+        #     # Create new manager and re-initialize with full group
+        #     manager = get_or_create_manager(algo, group_size)
+        #     elapsed = manager.add_user(len(full_user_list))  # Reinitialize timing
+        #     rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
 
-            # Create new manager and re-initialize with full group
-            manager = get_or_create_manager(algo, group_size)
-            elapsed = manager.add_user(len(full_user_list))  # Reinitialize timing
-            rekey_times.append(f"{algo} rekey time:  {elapsed:.2f} ms")
-
-        return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
+        # return dash.no_update, dash.no_update, "\n".join(rekey_times), dash.no_update, dash.no_update, dash.no_update
 
     elif trigger_id == "send-btn" and user1_message:
         # Run the test on the user input message

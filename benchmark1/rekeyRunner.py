@@ -3,8 +3,10 @@ import time
 import psutil
 
 from algorithms.aes_gcm import AESGCM
-from algorithms.double_ratchet import Ratchet
+from algorithms.ratchet_tree import Ratchet
 from algorithms.hybrid import HybridEncryption
+from algorithms.double_ratchet import DoubleRatchet
+
 from algorithms.treekem import TreeKEM
 from benchmark1.logger import DataLogger
 
@@ -27,6 +29,9 @@ class RekeyManager:
 
         elif algorithm == "Hybrid":
             self.engine_class = HybridEncryption
+
+        elif algorithm == "DoubleRatchet":
+            self.engine_class = DoubleRatchet    
 
         else:
             raise ValueError("Unsupported encryption algorithm")
@@ -83,6 +88,14 @@ class RekeyManager:
 
                 total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
 
+            elif self.mainAlgorithm == "DoubleRatchet":
+                start_dec = time.perf_counter()
+                nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
+                _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
+                end_dec = time.perf_counter()
+                dec_time = (end_dec - start_dec) * 1000
+                total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext) 
+
             else:  # AES-GCM / DoubleRatchet
                 password = "shared_password"
                 engine.start_session(sender_id, receiver_id, password)
@@ -136,7 +149,7 @@ class RekeyManager:
 
         engine = self._active_groups[current_size]
         # Measure rekey time for the specific algorithm
-        start_time = time.time()
+        start_time = time.perf_counter()
         print(current_size, "", new_size)
 
         print(f"[DEBUG] Using algorithm: {self.mainAlgorithm}")
@@ -155,7 +168,7 @@ class RekeyManager:
         if current_size in self._active_groups:
             del self._active_groups[current_size]
 
-        elapsed = (time.time() - start_time) * 1000
+        elapsed = (time.perf_counter() - start_time) * 1000
         DataLogger.log_rekey_time(self.mainAlgorithm, current_size, elapsed, "add")
         return elapsed
 
@@ -172,7 +185,7 @@ class RekeyManager:
         try:
             engine = self._active_groups[current_size]
 
-            start_time = time.time()
+            start_time = time.perf_counter()
             print(current_size, "", new_size)
             if self.mainAlgorithm == "TreeKEM":
                 engine.update_group(current_size, new_size)
@@ -187,7 +200,7 @@ class RekeyManager:
             if current_size in self._active_groups:
                 del self._active_groups[current_size]
 
-            elapsed = (time.time() - start_time) * 1000
+            elapsed = (time.perf_counter() - start_time) * 1000
 
             DataLogger.log_rekey_time(self.mainAlgorithm, current_size, elapsed, "remove")
         except Exception as e:

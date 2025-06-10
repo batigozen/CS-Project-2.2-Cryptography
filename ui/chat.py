@@ -51,7 +51,7 @@ def create_chat_layout():
                         },
                     ),      
         html.Button(
-                        "Clear Users",
+                        "Reset Users",
                         id="clear-users-btn",
                         n_clicks=0,
                         style={
