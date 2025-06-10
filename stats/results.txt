@@ -1,0 +1,166 @@
+✅ Successfully loaded data from 'rekeying_results.csv'.
+✅ Pre-processing complete. Renamed algorithms for clarity.
+
+============================================================
+STATISTICAL TEST RESULTS
+============================================================
+
+--- Analysis for: Group Size = 5, Operation = 'add' ---
+
+Kruskal-Wallis Test: H-statistic = 16.3029, p-value = 0.0010
+Result: Significant difference detected (p < 0.05).
+
+Dunn's Post-Hoc Test Results (p-values):
+
+                      Double Ratchet (New)  ...   TreeKEM
+Double Ratchet (New)              1.000000  ...  0.011602
+Double Ratchet (Old)              1.000000  ...  0.466468
+Hybrid                            0.002051  ...  1.000000
+TreeKEM                           0.011602  ...  1.000000
+
+[4 rows x 4 columns]
+
+--- Analysis for: Group Size = 5, Operation = 'remove' ---
+
+Kruskal-Wallis Test: H-statistic = 17.8571, p-value = 0.0005
+Result: Significant difference detected (p < 0.05).
+
+Dunn's Post-Hoc Test Results (p-values):
+
+                      Double Ratchet (New)  ...   TreeKEM
+Double Ratchet (New)              1.000000  ...  0.045158
+Double Ratchet (Old)              1.000000  ...  0.000366
+Hybrid                            1.000000  ...  1.000000
+TreeKEM                           0.045158  ...  1.000000
+
+[4 rows x 4 columns]
+
+--- Analysis for: Group Size = 50, Operation = 'add' ---
+
+Kruskal-Wallis Test: H-statistic = 16.0743, p-value = 0.0011
+Result: Significant difference detected (p < 0.05).
+
+Dunn's Post-Hoc Test Results (p-values):
+
+                      Double Ratchet (New)  ...   TreeKEM
+Double Ratchet (New)              1.000000  ...  0.004551
+Double Ratchet (Old)              1.000000  ...  0.253417
+Hybrid                            0.005518  ...  1.000000
+TreeKEM                           0.004551  ...  1.000000
+
+[4 rows x 4 columns]
+
+--- Analysis for: Group Size = 50, Operation = 'remove' ---
+
+Kruskal-Wallis Test: H-statistic = 17.8571, p-value = 0.0005
+Result: Significant difference detected (p < 0.05).
+
+Dunn's Post-Hoc Test Results (p-values):
+
+                      Double Ratchet (New)  ...   TreeKEM
+Double Ratchet (New)              1.000000  ...  0.045158
+Double Ratchet (Old)              1.000000  ...  0.000366
+Hybrid                            1.000000  ...  1.000000
+TreeKEM                           0.045158  ...  1.000000
+
+[4 rows x 4 columns]
+
+--- Analysis for: Group Size = 100, Operation = 'add' ---
+
+Kruskal-Wallis Test: H-statistic = 16.0971, p-value = 0.0011
+Result: Significant difference detected (p < 0.05).
+
+Dunn's Post-Hoc Test Results (p-values):
+
+                      Double Ratchet (New)  ...   TreeKEM
+Double Ratchet (New)              1.000000  ...  0.006671
+Double Ratchet (Old)              1.000000  ...  0.325916
+Hybrid                            0.003744  ...  1.000000
+TreeKEM                           0.006671  ...  1.000000
+
+[4 rows x 4 columns]
+
+--- Analysis for: Group Size = 100, Operation = 'remove' ---
+
+Kruskal-Wallis Test: H-statistic = 17.8571, p-value = 0.0005
+Result: Significant difference detected (p < 0.05).
+
+Dunn's Post-Hoc Test Results (p-values):
+
+                      Double Ratchet (New)  ...   TreeKEM
+Double Ratchet (New)              1.000000  ...  0.045158
+Double Ratchet (Old)              1.000000  ...  0.000366
+Hybrid                            1.000000  ...  1.000000
+TreeKEM                           0.045158  ...  1.000000
+
+[4 rows x 4 columns]
+
+--- Analysis for: Group Size = 1000, Operation = 'add' ---
+
+Kruskal-Wallis Test: H-statistic = 16.5771, p-value = 0.0009
+Result: Significant difference detected (p < 0.05).
+
+Dunn's Post-Hoc Test Results (p-values):
+
+                      Double Ratchet (New)  ...   TreeKEM
+Double Ratchet (New)              1.000000  ...  0.027671
+Double Ratchet (Old)              0.987613  ...  0.893767
+Hybrid                            0.000885  ...  1.000000
+TreeKEM                           0.027671  ...  1.000000
+
+[4 rows x 4 columns]
+
+--- Analysis for: Group Size = 1000, Operation = 'remove' ---
+
+Kruskal-Wallis Test: H-statistic = 17.3314, p-value = 0.0006
+Result: Significant difference detected (p < 0.05).
+
+Dunn's Post-Hoc Test Results (p-values):
+
+                      Double Ratchet (New)  ...   TreeKEM
+Double Ratchet (New)              1.000000  ...  0.000572
+Double Ratchet (Old)              1.000000  ...  0.032664
+Hybrid                            0.061779  ...  1.000000
+TreeKEM                           0.000572  ...  1.000000
+
+[4 rows x 4 columns]
+
+--- Analysis for: Group Size = 10000, Operation = 'add' ---
+
+Kruskal-Wallis Test: H-statistic = 16.4171, p-value = 0.0009
+Result: Significant difference detected (p < 0.05).
+
+Dunn's Post-Hoc Test Results (p-values):
+
+                      Double Ratchet (New)  ...   TreeKEM
+Double Ratchet (New)              1.000000  ...  1.000000
+Double Ratchet (Old)              0.001669  ...  0.129218
+Hybrid                            0.013879  ...  0.523072
+TreeKEM                           1.000000  ...  1.000000
+
+[4 rows x 4 columns]
+
+--- Analysis for: Group Size = 10000, Operation = 'remove' ---
+
+Kruskal-Wallis Test: H-statistic = 17.8571, p-value = 0.0005
+Result: Significant difference detected (p < 0.05).
+
+Dunn's Post-Hoc Test Results (p-values):
+
+                      Double Ratchet (New)  ...   TreeKEM
+Double Ratchet (New)              1.000000  ...  1.000000
+Double Ratchet (Old)              1.000000  ...  0.045158
+Hybrid                            0.045158  ...  1.000000
+TreeKEM                           1.000000  ...  1.000000
+
+[4 rows x 4 columns]
+
+
+============================================================
+GENERATING SCALABILITY PLOTS 📈
+============================================================
+
+Plot saved as 'scalability_add_plot.png'
+
+Plot saved as 'scalability_remove_plot.png'
+2025-06-10 13:57:08.620 Python[95182:16261303] The class 'NSSavePanel' overrides the method identifier.  This method is implemented by class 'NSWindow'
