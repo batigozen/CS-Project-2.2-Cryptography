@@ -89,6 +89,7 @@ class RekeyManager:
                 total_overhead += len(ciphertext) + len(tag) + len(nonce) - len(plaintext)
 
             elif self.mainAlgorithm == "DoubleRatchet":
+                
                 start_dec = time.perf_counter()
                 nonce, ciphertext, tag, enc_time = engine.encrypt(plaintext, sender_id, receiver_id)
                 _, dec_time = engine.decrypt(nonce, ciphertext, tag, receiver_id, sender_id)
@@ -136,6 +137,10 @@ class RekeyManager:
                 self._active_groups[group_size] = self.engine_class()
                 users = list(range(group_size))
                 self._active_groups[group_size].initial_key_agreement(users)
+            elif self.mainAlgorithm == "DoubleRatchet":
+                self._active_groups[group_size] = self.engine_class()
+                users = list(range(group_size))
+                self._active_groups[group_size].initial_key_agreement(users)    
             else:
                 engine = self.engine_class()
                 engine.update_group(0, group_size)
