@@ -1,0 +1,14 @@
+# Python compiled files
+__pycache__/
+*.pyc
+*.pyd
+*.pyo
+*.egg
+*.egg-info/
+
+# PyCharm
+.idea/
+.ipynb_checkpoints/
+*.iml
+*.ipr
+*.iws
